@@ -90,7 +90,7 @@ func TestGitHubOnline(t *testing.T) {
 	if os.Getenv("LIVE_CLIENT") != "1" {
 		t.Skip("live GitHub check disabled")
 	}
-	c := &client{home: t.TempDir(), stoppedNow: func() bool { return false }, send: func(event) {}}
+	c := &client{home: testDir(t), stoppedNow: func() bool { return false }, send: func(event) {}}
 	must(t, c.act(command{Action: "github"}))
 	if !c.conf.GitHub || c.live == nil || !c.online {
 		t.Fatal("connection")

@@ -101,6 +101,26 @@
       }
       precondition(
         client.publisher && client.canPropose && client.maps.isEmpty && client.prepareSizes)
+      if ProcessInfo.processInfo.environment["LIVE_CLIENT"] == "1" {
+        let initial = fixture(name: "1f3df_stadium", source: png, edge: 50)
+        try initial.write(to: sample)
+        client.refreshGitHub()
+        try waitFor("Live GitHub migration") {
+          client.subscription?.github != nil && !client.refreshing && client.libraryReady
+        }
+        let untouched = try Data(contentsOf: sample)
+        precondition(untouched == initial && client.installPending && client.connected)
+        precondition(!client.publisher && client.libraryLease == nil && !client.canPropose)
+        mockOpen = false
+        try waitFor("GitHub auto-install after simulated Teams quit") {
+          !client.running && !client.busy && !client.installPending
+        }
+        let installed = try Data(contentsOf: sample)
+        let saved = try Subscription.load()
+        precondition(saved?.github != nil && saved?.location == nil && saved?.autoApply == true)
+        if saved?.index.items["1f3df_stadium"] != nil { precondition(installed != initial) }
+        return
+      }
       func submitAndApprove(_ label: String) throws {
         let index = client.subscription!.index
         let before = try Data(contentsOf: sample)
