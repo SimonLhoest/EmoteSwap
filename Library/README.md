@@ -6,6 +6,8 @@ Use **Sources → Use GitHub** in EmoteSwap. Clients check main every five minut
 
 The images are third-party works outside the code’s MIT license. Uploader credits identify the source accounts. Ownership and redistribution rights have not been independently verified. See the [7TV terms](https://7tv.app/tos). For corrections or removal requests, please open an issue identifying the file.
 
+[Party Blob](https://github.com/jmhobbs/cultofthepartyparrot.com/blob/main/LICENSE) by Blobs.gg is distributed under [Apache 2.0](Apache-2.0.txt). EmoteSwap re-encoded the 7TV animation as WebP.
+
 <!-- gallery -->
 
 | Slot | Preview | Emote and source | Credit |
@@ -30,3 +32,4 @@ The images are third-party works outside the code’s MIT license. Uploader cred
 | 18 · 🏛️ | <img src="emojis/xdd.webp" height="32" alt="xdd"> | [xdd](https://7tv.app/emotes/01FF3R5C30000FF5VVCKV49G6J) | niochek_ |
 | 19 · 🏗️ | <img src="emojis/SUSSY.webp" height="32" alt="SUSSY"> | [SUSSY](https://7tv.app/emotes/01F8G9MDAR0009YQPYZYCKHYKQ) | EpicDonutDude_ |
 | 20 · 🧱 | <img src="emojis/KEKW.webp" height="32" alt="KEKW"> | [KEKW](https://7tv.app/emotes/01F61B1440000991F7SWQNMVX7) | WH0LUV |
+| 21 · 🪨 | <img src="emojis/partyblob.webp" height="32" alt="partyblob"> | [partyblob](https://7tv.app/emotes/01JRNY7GTMH49323XTKGRJE6ZR) | Blobs.gg (7TV upload by jackstaffjinxthe) |
