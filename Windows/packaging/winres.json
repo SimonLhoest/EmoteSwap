@@ -1,0 +1,13 @@
+{
+ "RT_GROUP_ICON":{"#1":{"0000":["icon.png"]}},
+ "RT_MANIFEST":{"#1":{"0409":{
+  "identity":{"name":"EmoteSwap.Desktop","version":"2.7.0.1"},
+  "description":"EmoteSwap for Windows beta",
+  "minimum-os":"win10","execution-level":"as invoker","ui-access":false,"auto-elevate":false,
+  "dpi-awareness":"system","long-path-aware":true,"use-common-controls-v6":true
+ }}},
+ "RT_VERSION":{"#1":{"0000":{
+  "fixed":{"file_version":"2.7.0.1","product_version":"2.7.0.1"},
+  "info":{"0409":{"FileDescription":"EmoteSwap for Windows beta","FileVersion":"2.7.0.1","InternalName":"EmoteSwap","OriginalFilename":"EmoteSwap.exe","ProductName":"EmoteSwap","ProductVersion":"2.7.0.1"}}
+ }}}
+}

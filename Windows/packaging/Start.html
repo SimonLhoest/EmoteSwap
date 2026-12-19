@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+<title>Get started with EmoteSwap · Windows beta · @@ARCH@@</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 "Segoe UI",system-ui,sans-serif;margin:0;background:#f5f6fc;color:#222338}main{margin:34px auto 54px;padding:0 22px;max-width:890px}header{background:#211f3e;border-radius:18px;color:white;padding:26px 30px;display:flex;align-items:center;gap:20px}
+header img{width:78px;height:78px}h1,h2,p{margin:0 0 8px}h1{font-size:30px;letter-spacing:-1px;line-height:1.2}h2{font-size:21px;color:#322862;letter-spacing:-.35px}header p{margin:0;color:#d7d3ff}section{border:1px solid #e1e3ef;background:white;border-radius:15px;padding:22px 26px;margin-top:16px;break-inside:avoid}
+ol,ul{padding-left:23px;margin:12px 0}li+li{margin-top:8px}li::marker{font-weight:700;color:#5847cc}a{color:#4c3dbe}small{font-size:14px;color:#555e72}strong{font-weight:640}code{font-size:.9em;background:#f0eef9;border-radius:5px;padding:2px 5px;overflow-wrap:anywhere}
+.hint{background:#eeebff;padding:13px 17px;border-radius:9px;margin-top:14px;color:#43377b}section>:last-child{margin-bottom:0}footer{padding:16px 4px;color:#586077;font-size:14px}.sub{color:#96f3de;letter-spacing:1px;font-size:12px;font-weight:700;text-transform:uppercase;margin-bottom:5px}
+@media(max-width:550px){main{padding:0 12px;margin-top:12px}header,section{padding:18px}header img{width:48px;height:48px}h1{font-size:24px}}
+@media print{main{margin:0}header,header p,.sub{color:#222338}a{color:inherit}section{padding:12px 15px}}
+</style>
+<main>
+<header><img src="@@ICON@@" alt=""><div><div class="sub">EmoteSwap 2.7 · Windows beta · @@ARCH@@</div><h1>One-time setup</h1></div></header>
+<section><ol>
+<li>Unzip and open <strong>EmoteSwap</strong>.</li>
+<li>Sync the <strong>EmoteSwap</strong> folder with OneDrive.</li>
+<li>In EmoteSwap, paste the owner’s publisher code. Click <strong>Choose approved folder</strong> and select the synced EmoteSwap folder.</li>
+<li>Right-click Teams in the system tray and select <strong>Quit</strong>. In EmoteSwap, click <strong>Teams setup → Scan Teams → Apply approved emoji</strong>.</li>
+<li>Once installation finishes, turn on <strong>Install approved updates when Teams closes</strong>. Leave EmoteSwap running and reopen Teams.</li>
+</ol><div class="hint">On a new Teams profile, insert one standard smiley in a draft and clear it before setup. The chat list keeps standard emoji. Only sync <strong>EmoteSwap Suggestions</strong> if you want to submit ideas.</div></section></main><script>const field=document.querySelector('textarea'),button=document.querySelector('button');
+button.onclick=async()=>{
+ field.focus();field.select();
+ try{await navigator.clipboard.writeText(field.value);button.textContent="Copied"}
+ catch{button.textContent=document.execCommand('copy')?"Copied":"Use your copy shortcut"}
+};</script></html>

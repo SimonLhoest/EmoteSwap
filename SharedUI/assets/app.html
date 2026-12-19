@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-@@TOKEN@@'; style-src 'nonce-@@TOKEN@@'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EmoteSwap</title>
+<style nonce="@@TOKEN@@">
+:root{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#222338;--bg:#f6f7fc;--card:#fff;--border:#e0e3f0;--muted:#60657c;--ink:#222338;--violet:#5746ce;--soft:#eeebff;--green:#137260;--shadow:0 2px 5px #29336b06;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:214px minmax(0,1fr);height:100vh;overflow:hidden;background:var(--bg);color:var(--ink);font-size:14px}svg{width:19px;height:19px;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+button,input,select{font:inherit;color:inherit}button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;padding:10px 15px;text-align:center;font-weight:600;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);cursor:pointer;transition:box-shadow .12s}
+button:hover{background:var(--soft);border-color:#a398fa}button:active{transform:translateY(1px)}:focus-visible{outline:3px solid #8f85fa;outline-offset:3px}button:disabled{opacity:.53;cursor:default;transform:none}button.primary{background:#5947d8;border-color:#5947d8;color:white}button.primary:hover{background:#4937bc}button.plain{background:transparent;box-shadow:none;border-color:transparent;color:var(--violet)}button.warn{color:#be425d}
+input:not([type=checkbox]),select{background:var(--card);border:1px solid #c9cfe2;border-radius:9px;padding:10px 12px;width:100%;min-height:41px}input[type=checkbox]{accent-color:var(--violet);width:17px;height:17px;margin:0}label{display:flex;flex-direction:column;gap:7px;font-weight:600}label.check{flex-direction:row;align-items:center;gap:10px}
+aside{background:#211f3e;color:#f5f4ff;padding:24px 15px 19px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:670;letter-spacing:-.7px;margin:0 4px}.brand img{display:block;height:40px;width:40px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--violet)}
+aside .eyebrow{color:#aaa9d0;margin:18px 12px 2px}nav{display:grid;gap:5px}
+aside button{background:transparent;box-shadow:none;border:1px solid transparent;justify-content:flex-start;gap:12px;color:#cfcee5;font-weight:500;padding:12px;text-align:left}
+aside button[aria-current="true"]{background:#473e81;border-color:#5b5195;color:white;font-weight:600}aside button:not(:disabled):hover{background:#39365c;border-color:transparent;color:#fff}
+aside footer{margin-top:auto;font-size:12px;line-height:1.5;color:#b8b8d6;padding:10px}.status{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;color:var(--muted)}.status:before{content:"";display:block;width:8px;height:8px;background:#e49937;border-radius:50%;flex:none}.status.ok:before{background:#2abc97}
+aside .status{color:#f3f3ff;margin-bottom:5px}aside hr{border:none;border-top:1px solid #424061;margin:17px 0}
+main{min-width:0;overflow:auto;padding:0 clamp(20px,3vw,38px) 30px;scrollbar-gutter:stable}header,.row,.actions,.between,.titleblock,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.between,header{justify-content:space-between}
+header{padding:23px 0 17px;border-bottom:1px solid var(--border);margin-bottom:24px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;background:var(--soft);color:var(--violet);border-radius:16px;font-size:12px;font-weight:600}
+#toast{position:fixed;bottom:24px;padding:13px 20px;background:#231f42;color:white;left:50%;transform:translateX(-50%);border-radius:11px;font-weight:550;box-shadow:0 8px 34px #14103322;z-index:20;max-width:86vw;pointer-events:none}
+#toast.error{background:#92324b}
+[hidden]{display:none!important}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.8px;line-height:1.2;font-weight:700}h2{font-size:18px;letter-spacing:-.3px}h3{font-size:15px}
+p{color:var(--muted);line-height:1.55;text-wrap:pretty}p strong{color:var(--ink)}small{font-size:12px;color:var(--muted);line-height:1.5}.stack,.panel,.section{display:grid;gap:16px}.section{gap:20px;max-width:1090px;margin:auto}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:15px;padding:21px;box-shadow:var(--shadow);gap:14px}
+.content{display:grid;gap:6px}.subtle{color:var(--muted);font-size:13px}.line{height:1px;background:var(--border)}
+#notice,#problem,#progress,.callout{padding:13px 16px;color:var(--green);background:#e3f6ef;border-radius:10px;line-height:1.55}
+#notice,#problem,#progress{margin-bottom:14px;font-size:13px}#problem,.callout{background:#fff1d4;color:#755018}#progress{background:var(--soft);color:var(--violet)}
+#progress:before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #b3a6f3;border-top-color:var(--violet);animation:spin .8s linear infinite;vertical-align:middle;margin-right:8px}@keyframes spin{to{transform:rotate(360deg)}}
+.hero{background:linear-gradient(110deg,#3e3297,#6954de);border:0;color:white;padding:30px;gap:12px;position:relative;overflow:hidden;isolation:isolate}
+.hero p{color:#e9e6ff;max-width:435px;width:75%}.hero h1{max-width:80%;font-size:30px}select{height:42px}.hero img{width:141px;position:absolute;right:3%;top:50%;transform:translateY(-50%) rotate(9deg);z-index:-1}.hero .eyebrow{color:#baffee}
+.num{width:30px;height:30px;background:var(--soft);font-weight:700;color:var(--violet);border-radius:50%;display:grid;place-items:center;flex:none}.instruction{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;align-items:start}.instruction h3{margin:4px 0 5px}
+.linkcode{font-family:Consolas,monospace;letter-spacing:.5px;font-size:14px;overflow-wrap:anywhere}.toolbar{gap:9px}.search{position:relative;flex:1;min-width:160px}.search svg{position:absolute;left:13px;top:12px;color:var(--muted)}
+.search input[type=search]{padding-left:40px}
+#grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px}
+.emoji{position:relative;display:flex;flex-direction:column;border-radius:13px;gap:8px;min-height:108px;min-width:0;padding:13px 6px 10px;font-size:12px}
+.emoji:hover,.emoji:focus-visible{background:var(--card);box-shadow:0 4px 14px #4a489c17;border-color:#9b91ef}
+.emoji .native{position:absolute;top:6px;right:7px;font-size:14px;line-height:1.35;font-family:"Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.emoji img,.art{width:54px;height:54px;object-fit:contain;display:block}
+.emoji img:not([src]){background:var(--bg);border-radius:50%}
+.emoji .name{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;width:100%;display:block}.emoji .motion{position:absolute;bottom:34px;left:7px;color:var(--violet);font-size:10px}.emoji .motion:before{content:"▶"}
+.inlinecode{font-family:Consolas,monospace;padding:1px 4px;background:var(--bg);border-radius:4px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.stats>div{background:var(--bg);padding:14px;border-radius:11px;line-height:1.6;display:grid;gap:3px}.stats strong{font-size:23px;color:var(--violet)}.stats span{color:var(--muted);font-size:12px}
+details>summary{font-weight:600;cursor:pointer}details p{margin-top:8px}#coverage>div{padding:6px 1px;border-bottom:1px solid var(--border)}
+dialog{width:min(90vw,520px);max-height:90vh;border:1px solid var(--border);background:var(--card);border-radius:18px;color:var(--ink);box-shadow:0 24px 92px #211f3e3d;padding:24px}
+dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.end{justify-content:flex-end}
+.imagePick{display:flex;gap:14px;align-items:center;padding:14px;border-radius:12px;border:1px dashed #aca5e1;background:var(--bg)}
+.imagePick .content{flex:1;min-width:0}.imagePick input[type=file]{padding:6px;font-size:12px}
+.imagePick img:not([src]){display:none}input::file-selector-button{font:inherit;background:var(--soft);color:var(--violet);border-radius:6px;border:none;padding:6px 9px;margin-right:10px;cursor:pointer}
+#suggestForm{max-width:760px}.brand img,.hero img{-webkit-user-drag:none}
+@media(max-width:970px){body{grid-template-columns:185px minmax(0,1fr)}aside{padding:20px 10px 15px}.brand{font-size:18px}.brand img{width:34px;height:34px}.hero img{width:113px}.emoji{min-height:94px;font-size:11px}.emoji img{width:44px;height:44px}.emoji .native{font-size:12px}#grid{gap:8px}}
+@media(max-width:855px){#grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hero img{display:none}.hero h1,.hero p{width:100%;max-width:100%}}
+@media(max-width:730px){body{display:flex;flex-direction:column}aside{flex:none;padding:7px 12px}aside footer,.brand,aside .eyebrow{display:none}nav{display:flex;justify-content:space-evenly}nav button{flex:1;justify-content:center;font-size:12px;gap:6px;padding:9px}main{padding:0 15px 24px;flex:1}header{padding:13px 0;margin-bottom:16px}.panel{padding:17px}.stats>div{padding:9px}.section{gap:14px}}
+@media(max-width:510px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{font-size:10px;padding:6px 4px;flex-direction:column}h1{font-size:24px}#refresh{font-size:0;gap:0;padding:7px}.stats{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191b27;--card:#242638;--border:#373a50;--muted:#b4b7ce;--ink:#f5f4ff;--violet:#b9afff;--soft:#37325c;--green:#a3efd6}aside{background:#17162b}#notice{background:#1a413e}#problem,.callout{background:#4e3a24;color:#f8d194}button.warn{color:#fca8b9}input:not([type=checkbox]),select{border-color:#50536b}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+#guide{background:var(--soft);border-color:#998cf4;display:grid;gap:12px}
+#guide[hidden]{display:none}#track{display:flex;gap:5px}#track i{width:30px;height:5px;border-radius:6px;background:var(--border)}#track i.active{background:var(--violet)}
+#guide h2,#guide p{margin:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" hidden aria-hidden="true">
+<symbol id="gridIcon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="editIcon" viewBox="0 0 24 24"><path d="M20 12v8H4V4h8M14 6l4 4M9 15l1-4L19 2l4 4-9 9-5 1Z"/></symbol>
+<symbol id="monitorIcon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-4 0h8M8 10l3 3 5-6"/></symbol>
+<symbol id="folderIcon" viewBox="0 0 24 24"><path d="M3 7V4h6l3 3h9v13H3V7Zm0 3h18"/></symbol>
+<symbol id="refreshIcon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M5 9a8 8 0 0 1 15 1m-1 5a8 8 0 0 1-15-1"/></symbol>
+<symbol id="searchIcon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+</svg>
+<aside>
+<div class="brand"><img alt="" src="data:image/png;base64,@@BRAND@@">EmoteSwap</div>
+<div class="eyebrow">Workspace</div>
+<nav aria-label="Workspace">
+<button data-page="library"><svg><use href="#gridIcon"/></svg>Library</button>
+<button data-page="suggest"><svg><use href="#editIcon"/></svg><span id="editLabel">Suggest</span></button>
+<button data-page="setup"><svg><use href="#monitorIcon"/></svg>Teams setup</button>
+<button data-page="folders"><svg><use href="#folderIcon"/></svg>Folders</button>
+<button data-page="review" id="reviewNav" hidden><svg><use href="#folderIcon"/></svg>Inbox <span id="pending"></span></button>
+<button id="tools" hidden><svg><use href="#gridIcon"/></svg>Mac tools</button>
+</nav>
+<footer><div id="syncStatus" class="status">Getting ready</div><div id="autoStatus">Keep open to sync</div><hr><span id="platform">Windows beta</span> · 2.7<br>Local changes only</footer>
+</aside>
+<main>
+<header><span id="role" class="tag">EmoteSwap</span><div class="row"><span class="status" id="teams">Checking Teams</span><button id="refresh" title="Refresh" aria-label="Refresh"><svg><use href="#refreshIcon"/></svg>Refresh</button></div></header>
+<div class="panel" id="appUpdate" role="status" hidden>
+<div class="between"><div><div class="eyebrow">Verified app update</div><h2 id="updateTitle"></h2></div>
+<div class="actions"><button id="updateLater">Later</button><button id="getUpdate" class="primary">Show installer</button></div></div>
+<p id="updateHelp"></p></div>
+<div id="progress" role="status">Starting EmoteSwap…</div>
+<div id="problem" role="alert" hidden></div><div id="notice" role="status" hidden></div>
+<section id="welcome" class="section" hidden>
+<div class="panel hero"><div class="eyebrow">EmoteSwap for Windows</div><h1>Bring your emoji to Teams</h1><p>Use your team’s collection in chats and reactions. People without the same pack see the original Teams emoji.</p><img src="data:image/png;base64,@@BRAND@@" alt=""></div>
+<div class="panel">
+<div class="instruction"><span class="num">1</span><div><h3>Sync the approved folder</h3><p>Find <strong>EmoteSwap</strong> in File Explorer. View access is enough. If OneDrive won’t sync a read-only folder, ask for a synced SharePoint location.</p></div></div>
+<div class="line"></div>
+<div class="instruction"><span class="num">2</span><div class="stack"><div><h3>Verify the publisher</h3><p>Ask for the public code from <strong>Manage → Copy code</strong> on the publishing Mac. Paste it here, then choose the approved folder.</p></div>
+<label>Publisher code<input class="linkcode" id="code" maxlength="64" autocomplete="off" spellcheck="false" placeholder="8 groups of 4 characters"></label>
+<div class="actions"><button id="connect" class="primary"><svg><use href="#folderIcon"/></svg>Choose approved folder</button></div></div></div>
+<div class="line"></div>
+<div class="instruction"><span class="num">3</span><div><h3>Prepare Teams</h3><p>After connecting, follow the setup steps to install the images. The suggestions folder is optional.</p><button class="plain" data-go="setup">Open Teams setup →</button></div></div>
+</div>
+</section>
+<section id="library" class="section" hidden>
+<div class="between"><div class="content"><h1>Emoji library</h1><p id="count">Approved emoji</p></div><button class="primary" data-go="setup">Teams setup <span aria-hidden="true">→</span></button></div>
+<div class="toolbar"><label class="search"><svg><use href="#searchIcon"/></svg><input id="query" type="search" aria-label="Find an emoji" placeholder="Search by alias or Teams name"></label><button data-go="suggest" id="addLabel">＋ Suggest</button></div>
+<div id="grid"></div><p id="none" hidden>No matching emoji. Try a different name.</p>
+<p class="subtle">Hover to preview. Click to copy the original emoji, then paste in Teams. The Teams name stays the same.</p>
+</section>
+<section id="folders" class="section" hidden>
+<h1>Shared folders</h1>
+<div class="panel"><div class="between"><h2>Approved library</h2><span class="tag" id="access">Can view</span></div><strong id="folderName"></strong>
+<p>Only the owner can publish. EmoteSwap checks the signed library every 15 seconds while this window is open or minimized.</p>
+<div class="content"><small>Publisher code</small><div id="finger" class="linkcode"></div></div>
+<div class="actions"><button id="manage" hidden>Manage</button><button id="reconnect">Locate folder</button><button id="disconnect" class="warn">Disconnect</button></div></div>
+<div class="panel"><div class="between"><h2>Suggestions</h2><span class="tag">Can edit</span></div>
+<strong id="inboxName"></strong><p>Optional. To submit requests, connect the separate <strong>EmoteSwap Suggestions</strong> folder. Other editors can see and remove pending requests.</p>
+<div class="actions"><button id="chooseInbox"><svg><use href="#folderIcon"/></svg>Connect suggestions</button><button id="unlinkInbox" hidden>Disconnect inbox</button></div></div>
+<p class="subtle">Ask the owner to keep these folders separate. This app never changes OneDrive permissions.</p>
+</section>
+<section id="setup" class="section" hidden>
+<div class="content"><h1>Teams setup</h1><p><span id="setupIntro">Check your Teams desktop app.</span></p></div>
+<div class="panel" id="guide" hidden>
+<div class="between"><div class="eyebrow" id="guideStep"></div><div id="track" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+<h2 id="guideTitle"></h2><p id="guideDetail" aria-live="polite"></p>
+<div class="actions"><button class="primary" id="guideNext">Continue</button><button id="guideSkip" hidden>Skip</button></div>
+</div>
+<div class="panel" id="scanPanel">
+<div class="instruction"><span class="num">1</span><div><h3>Prepare Teams</h3><p>On a new Teams profile, insert <strong>one smiley</strong> in a draft and clear it. Quit Teams from its system tray icon.</p></div></div>
+<div class="instruction"><span class="num">2</span><div><h3>Check compatibility</h3><p>Scan the local Teams emoji cache. You can review coverage before making changes.</p></div></div>
+<div class="actions"><button hidden id="path">Copy cache path</button><button hidden id="choose">Choose cache</button><button id="scan" class="primary">Scan Teams</button><button id="copyMissing" hidden>Copy missing emoji</button></div>
+<div id="results" class="stack" hidden>
+<div class="line"></div>
+<div class="between"><h2 id="layout"></h2><button id="copyReport" class="plain">Copy report</button></div>
+<div class="stats"><div><strong id="slots"></strong><span>Matched emoji</span></div><div><strong id="local"></strong><span>Installed images</span></div><div><strong id="motion"></strong><span id="motionLabel">Moving images</span></div></div>
+<p id="detail"></p><div id="limit" class="callout" hidden></div>
+<details><summary>Sizes by emoji</summary><div id="coverage"></div><p class="subtle">Teams uses 20, 30, 40, 50, 60 and 100 px images. Smaller sizes include reactions.</p></details>
+<div class="actions"><button id="apply" class="primary">Apply approved emoji</button></div>
+</div></div>
+<div class="panel" id="autoPanel"><label class="check"><input id="auto" type="checkbox">Install approved updates when Teams closes</label><p id="autoText">Available after the first manual install. Leave EmoteSwap open or minimized.</p></div>
+<div class="panel"><h2>Undo local changes</h2><p>With Teams closed, restore matching originals from this PC’s backups. This also pauses automatic installs.</p><div class="actions"><button id="restore">Restore originals</button></div></div>
+</section>
+<section id="suggest" class="section" hidden>
+<div class="content"><h1>Suggest a change</h1><p>The publisher reviews each request on their Mac. Everyone with edit access to the inbox can see pending suggestions.</p></div>
+<div id="needInbox" class="panel"><h2>Connect the suggestions folder</h2><p id="inboxWhy">Use the separate shared folder with edit access. Your approved library stays read-only.</p><div class="actions"><button class="primary" data-go="folders">Open folders</button></div></div>
+<div id="suggestForm" class="panel" hidden>
+<label>Change<select id="kind"><option value="artwork">Add or replace artwork</option><option value="rename">Rename an alias</option><option value="move">Move or swap emoji</option><option value="remove">Remove an emoji</option></select></label>
+<label>Teams emoji<select id="slot"></select></label>
+<label id="destRow" hidden>Destination<select id="dest"></select></label>
+<label id="aliasRow">EmoteSwap alias<input id="alias" maxlength="70" placeholder="e.g. partycat" autocomplete="off" spellcheck="false"></label>
+<div id="imageRow" class="stack"><div class="imagePick"><div class="content"><label>Artwork<input id="file" type="file" accept="image/png,image/apng,image/jpeg,image/webp,image/gif,.apng"></label><small>PNG, APNG, JPEG, GIF or WebP · Up to 16 MB and 300 frames</small></div><img id="preview" class="art" alt="New emoji preview"></div>
+<label class="check"><input id="animate" type="checkbox" checked>Keep animation when available</label></div>
+<p id="requestSummary" class="subtle"></p>
+<div class="actions"><button id="submit" class="primary">Submit for review</button><button id="reset" class="plain">Clear</button></div></div>
+</section>
+<section id="review" class="section" hidden>
+<div class="between"><div><h1>Suggestions inbox</h1><p id="reviewCount"></p></div><button id="reloadQueue">Refresh inbox</button></div>
+<div id="queue" class="stack"></div><div class="actions"><button id="prev">Previous</button><button id="next">Next</button></div>
+</section></main>
+<dialog id="confirm"><div class="stack"><h2 id="confirmTitle"></h2><p id="confirmText"></p><div class="actions"><button id="cancel">Cancel</button><button class="primary" id="yes">Continue</button></div></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script nonce="@@TOKEN@@">
+@@SCRIPT@@
+</script>
+</body>
+</html>
