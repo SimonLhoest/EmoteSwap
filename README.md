@@ -21,6 +21,8 @@ The original EmoteSwap source code is available under the [MIT License](LICENSE)
 
 EmoteSwap is an independent project. Microsoft and 7TV do not sponsor or endorse it. It changes local Teams cache files. Use it only where permitted and restore the originals before uninstalling.
 
+[Browse the 20 Travel and places emotes](Library/README.md) with previews, credits and slot assignments.
+
 ## Suggest an emoji
 
 Open an issue with the proposed name, a link to the original source and the slot you would like to use. For artwork you have permission to publish, you can open a pull request with the creator, source, license and any required credit. Public pull requests expose uploads immediately. Use links alone when permission is unclear.
