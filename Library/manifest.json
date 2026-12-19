@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generation": 1,
+  "generation": 2,
   "category": "Travel and places",
   "emotes": [
     {
@@ -242,6 +242,19 @@
       "uploader": "WH0LUV",
       "frames": 1,
       "sha256": "635008f866f91ec6cc38f7f40d3d648ca5f7e87a8f9bc8ece8e86d852d4e1c6a"
+    },
+    {
+      "position": 21,
+      "slot": "stone",
+      "emoji": "🪨",
+      "name": "partyblob",
+      "alias": "partyblob",
+      "file": "emojis/partyblob.webp",
+      "source": "https://7tv.app/emotes/01JRNY7GTMH49323XTKGRJE6ZR",
+      "uploader": "Blobs.gg (7TV upload by jackstaffjinxthe)",
+      "permission": "Party Blob, Apache-2.0. Re-encoded for EmoteSwap. https://github.com/jmhobbs/cultofthepartyparrot.com/blob/main/LICENSE",
+      "frames": 10,
+      "sha256": "798ce9022fc375c42b2aafbe87cce780f69d0629af733a2a79437d9690918106"
     }
   ]
 }
