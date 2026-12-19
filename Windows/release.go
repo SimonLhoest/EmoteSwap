@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const appVersion = "2.8"
+const appVersion = "2.8.1"
 
 var releaseKey, _ = base64.StdEncoding.DecodeString("9nPxKkhXUUMd7/WUO/np8ilTuarzwteKR/+IQRYQTH4=")
 var errApp = errors.New("Update unavailable. Refresh and retry.")
@@ -110,16 +110,41 @@ func githubApp(installed, arch string) (*appRelease, error) {
 	label := map[string]string{"amd64": "x64", "arm64": "ARM64"}[arch]
 	return verifiedApp(raw, installed, label, releaseKey, func(name string) ([]byte, error) { return read(name, 64<<20) }), nil
 }
+
+// Only the desktop worker owns client state. Fetch and verify the installer
+// off that worker so a slow release download cannot delay Teams detection.
+type releaseResult struct {
+	offer *appRelease
+	err   error
+}
+
+func (c *client) finishRelease(result releaseResult) {
+	c.checkingRelease = false
+	if !c.conf.GitHub {
+		return
+	}
+	if result.err != nil {
+		c.nextReleaseCheck = time.Now().Add(5 * time.Minute)
+		return
+	}
+	c.update = result.offer
+}
+
 func (c *client) checkApp() {
 	if c.conf.GitHub {
-		if time.Now().Before(c.nextReleaseCheck) {
+		if c.checkingRelease || time.Now().Before(c.nextReleaseCheck) {
 			return
 		}
 		c.nextReleaseCheck = time.Now().Add(time.Hour)
-		if app, err := githubApp(appVersion, runtime.GOARCH); err == nil {
-			c.update = app
+		c.checkingRelease = true
+		if results := c.releases; results != nil {
+			go func() {
+				app, err := githubApp(appVersion, runtime.GOARCH)
+				results <- releaseResult{app, err}
+			}()
 		} else {
-			c.nextReleaseCheck = time.Now().Add(5 * time.Minute)
+			app, err := githubApp(appVersion, runtime.GOARCH)
+			c.finishRelease(releaseResult{app, err})
 		}
 		return
 	}

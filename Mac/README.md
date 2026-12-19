@@ -1,4 +1,4 @@
-# EmoteSwap 2.8
+# EmoteSwap 2.8.1
 
 For GitHub sync, use the [quick start](../Setup/README-Install.txt). Folder instructions below apply only to optional OneDrive libraries.
 
@@ -12,13 +12,18 @@ Use macOS 14 or newer and Xcode with a current macOS SDK, Swift, CryptoKit, Imag
 ./test.sh
 ./test-ui.sh
 ./test-sync.sh
-./build.sh "$PWD/EmoteSwap-2.8.app"
-codesign --verify --strict --all-architectures EmoteSwap-2.8.app
+./test-github.sh
+./build.sh "$PWD/EmoteSwap-2.8.1.app"
+codesign --verify --strict --all-architectures EmoteSwap-2.8.1.app
 ```
 
 The build produces an ad hoc signed Universal app for Apple silicon and Intel. Corporate deployment, distribution signing and notarization are separate. The scheduled test sets up an isolated app and two processes and takes about two minutes. Both suites compile with EMOTESWAP_TEST and use disposable fixtures. See [the previous test notes](Checks-2.3.md).
 
-## Approval model
+## GitHub sync
+
+**Set up with GitHub** downloads the public collection and enables automatic emoji installs on first use. macOS asks for the Teams cache folder once. The helper checks GitHub every five minutes while running. **Refresh** checks now. The app offers a normal Teams restart with confirmation. It never quits Teams on a timer. The separate hourly app update check verifies the signed version and installer hash before showing an offer.
+
+## Optional folder approval model
 
 - **One publishing Mac per library.** A new library creates a local Curve25519.Signing private key using CryptoKit. An existing format 1 library can be converted by its owner after inspecting its current contents. The marker becomes a format 2 envelope. Older apps cannot read it. Never convert on an untrusted machine.
 - **Trust on first connection.** Verify the publisher fingerprint separately. A device remembers the key and last accepted release in its local subscription. It rejects a different signing key, lower release, different signed payload at the same release, or unsigned downgrade. Disconnecting intentionally removes the saved connection. A new device cannot tell how recent an otherwise valid signed release is without an independent reference.
@@ -41,6 +46,6 @@ The build produces an ad hoc signed Universal app for Apple silicon and Intel. C
 
 ## Scope and recovery
 
-The approved folder contains public verification material and normalized artwork. A separate writable folder contains the signed inbox marker and suggestions. It must never contain a private key, local folder bookmark or cache backup. Settings, original images, the private publisher key and the last report live under the current user’s Application Support folder. The app performs local file operations and uses the existing OneDrive sync client. It has no chat APIs, network proxy, accessibility overlay or Teams sign-in.
+The approved folder contains public verification material and normalized artwork. A separate writable folder contains the signed inbox marker and suggestions. It must never contain a private key, local folder bookmark or cache backup. Settings, original images, the private publisher key and the last report live under the current user’s Application Support folder. GitHub mode fetches the public library and release files over HTTPS. Folder mode uses the existing OneDrive sync client. It has no chat APIs, network proxy, accessibility overlay or Teams sign-in.
 
 The app only considers verified public Teams standard emoji PNGs for selected slots. It validates the saved folder and the source images, stops writes when Teams opens and refuses to replace unrelated files. Full color uses variable-length images and keeps supported timing. Compact works within the original budget where possible. New images are prepared only from compatible public images in the same family. Existing cache content may be evicted, refreshed or changed by Teams. Use **Copy report** after an update and keep local originals until **Restore originals** has finished.

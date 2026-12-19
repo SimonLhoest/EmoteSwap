@@ -24,12 +24,15 @@ func testKey(slot string, w int, strip bool) []byte {
 	return []byte("1/0/_dk_https://teams.microsoft.com https://teams.microsoft.com " + prefixCDN + slot + "/default/" + strconv.Itoa(w) + mode + "_f.png?v=v12")
 }
 func testMeta(body []byte, coding string) []byte {
+	return testMetaWithHeaders(body, coding, "")
+}
+func testMetaWithHeaders(body []byte, coding, fields string) []byte {
 	b := make([]byte, 32)
 	typ := ""
 	if coding != "" {
 		typ = "Content-Encoding: " + coding + "\x00"
 	}
-	lines := "HTTP/1.1 200 OK\x00Content-Type: image/png\x00" + typ + "Cache-Control: public, max-age=3600\x00Content-Length: " + strconv.Itoa(len(body)) + "\x00\x00"
+	lines := "HTTP/1.1 200 OK\x00Content-Type: image/png\x00" + typ + fields + "Cache-Control: public, max-age=3600\x00Content-Length: " + strconv.Itoa(len(body)) + "\x00\x00"
 	le.PutUint32(b[28:], uint32(len(lines)))
 	b = append(b, lines...)
 	for len(b)%4 != 0 {

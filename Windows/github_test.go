@@ -112,10 +112,15 @@ func TestPublishedGitHubRelease(t *testing.T) {
 		t.Skip("requires published release")
 	}
 	for _, arch := range []string{"amd64", "arm64"} {
-		app, err := githubApp("2.7", arch)
+		app, err := githubApp("2.8", arch)
 		must(t, err)
 		if app == nil || app.tag != appVersion {
 			t.Fatal("missing verified update", arch)
+		}
+		current, err := githubApp(appVersion, arch)
+		must(t, err)
+		if current != nil {
+			t.Fatal("repeat update prompt", arch)
 		}
 	}
 }

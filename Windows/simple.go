@@ -251,6 +251,14 @@ func (e *entry) plan(id string, frames int, tag string) *entry {
 	if e.info.coding != "" {
 		enc = "content-encoding: " + e.info.coding + "\x00"
 	}
+	// The browser stores a separate request-variant record. Dropping
+	// the corresponding Vary field makes a freshly prepared image miss.
+	if e.info.variesByEncoding {
+		enc += "vary: accept-encoding\x00"
+	}
+	if e.info.publicOrigin {
+		enc += "access-control-allow-origin: *\x00"
+	}
 	hdr := "HTTP/1.1 200 OK\x00content-type: image/png\x00" + enc + "cache-control: public, max-age=31536000\x00content-length: " + strconv.Itoa(len(e.body)) + "\x00\x00"
 	b := bytes.Clone(e.meta[:e.info.start])
 	le.PutUint32(b[e.info.start-4:], uint32(len(hdr)))

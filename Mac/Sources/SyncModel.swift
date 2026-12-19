@@ -53,7 +53,7 @@ import UniformTypeIdentifiers
       if connected, running { scan(interactive: false) }
     } catch {
       syncProblem = true
-      syncNote = "Choose the shared folder again to reconnect."
+      syncNote = "Reconnect your library under Sources."
     }
   }
 
@@ -74,7 +74,9 @@ import UniformTypeIdentifiers
       guard
         confirm(
           "Install updates from this library automatically?",
-          "Approved changes affect standard emoji in older messages and reactions too. In a legacy library, every folder editor can publish. EmoteSwap will remember the selected cache and install verified images only while Teams is closed.",
+          connection.github != nil
+            ? "Changes merged on GitHub will apply to past messages and reactions on this Mac. EmoteSwap remembers the selected cache and installs only while Teams is closed."
+            : "Approved changes affect standard emoji in older messages and reactions too. In a legacy library, every folder editor can publish. EmoteSwap will remember the selected cache and install verified images only while Teams is closed.",
           "Trust and enable")
       else { return }
     }
@@ -319,16 +321,52 @@ import UniformTypeIdentifiers
       status = "Suggestions disconnected. Library updates remain enabled."
     } catch { message(error.localizedDescription) }
   }
+  // Only a local, explicit button click may request a normal quit. Never
+  // force a close or relaunch on an unattended library update.
+  func requestTeamsRestart() {
+    #if !EMOTESWAP_TEST
+      guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.teams2").first,
+        let url = app.bundleURL, app.terminate() else {
+        status = "Quit Teams with ⌘Q. Reopen it once the images are installed."
+        return
+      }
+      restartRequest = url
+      installationIssue = ""
+      installPending = true
+      restartTimeout = Date().addingTimeInterval(30)
+      status = "Waiting for Teams to close…"
+    #endif
+  }
+
+  func finishRestart() {
+    guard let url = restartRequest else { return }
+    restartRequest = nil
+    #if !EMOTESWAP_TEST
+      guard !teamsRunning(), Bundle(url: url)?.bundleIdentifier == "com.microsoft.teams2" else { return }
+      NSWorkspace.shared.openApplication(at: url, configuration: .init()) { [weak self] _, error in
+        if error != nil {
+          DispatchQueue.main.async { self?.status = "Open Teams from Applications to continue." }
+        }
+      }
+    #endif
+  }
+
   func syncTick(teamsJustClosed: Bool) {
     guard let sub = subscription else { return }
     let now = Date()
     if teamsJustClosed, sub.autoApply {
+      installationIssue = ""
       installAfter = now.addingTimeInterval(2)
       installPending = true
       if sub.github == nil {nextCheck = now}
     }
     guard !busy, !refreshing, !modalAction, NSApp.modalWindow == nil else { return }
-    if now >= nextCheck {
+    if restartRequest != nil && !running && (!connected || !libraryReady || !sub.autoApply) {
+      installationIssue = "Check your library and Teams cache, then try again."
+      finishRestart()
+      return
+    }
+    if now >= nextCheck && restartRequest == nil {
       refreshLibrary()
       return
     }
@@ -445,21 +483,19 @@ import UniformTypeIdentifiers
       libraryReady, !busy, !refreshing, connected, !teamsRunning()
     else { return }
     let library = sharedFolder
-    if connection.index.items.isEmpty && !hasBackup {
-      installPending = false
-      return
-    }
     let dir = folder
     let vivid = fullQuality
     let fill = prepareSizes
     let demos = removedSamples.subtracting(maps.map(\.id))
     busy = true
     progress = 0
-    status = "Updating shared emoji while Teams is closed…"
+    installationIssue = ""
+    status = "Installing emoji and checking the saved images…"
     Task { [self] in
       defer {
         busy = false
         progress = 0
+        finishRestart()
       }
       do {
         let output = try await Task.detached(priority: .userInitiated) { [weak self] in
@@ -479,7 +515,14 @@ import UniformTypeIdentifiers
         hasBackup = fm.fileExists(atPath: archive.appendingPathComponent("receipts.json").path)
         let applied = output.outcome
         if applied.skipped.isEmpty { removedSamples = [] }
-        installPending = teamsRunning() && !applied.skipped.isEmpty
+        let incomplete = connection.github != nil &&
+          !result.isInstalled(connection.index, fullQuality: vivid, prepareSizes: fill)
+        installPending = teamsRunning() && (!applied.skipped.isEmpty || incomplete)
+        if !installPending && (incomplete || !applied.skipped.isEmpty) {
+          installationIssue = result.candidates.isEmpty
+            ? "Open Teams, sign in and open the emoji picker once. Then quit Teams and leave EmoteSwap running."
+            : "Some images still need updating. Open Travel and places in Teams once, then quit Teams. Check the image details below."
+        }
         lastUpdate = "Shared · " + applied.summary
         var message = "\(applied.changed) shared files updated"
         if applied.prepared > 0 { message += " · \(applied.prepared) sizes prepared" }
@@ -499,10 +542,15 @@ import UniformTypeIdentifiers
         if teamsRunning() {
           installPending = true
           status = "Teams reopened. Updates will retry when you quit."
+        } else if error is SharedInstall.EmptyCache {
+          installPending = false
+          status = error.localizedDescription
+          installationIssue = status
         } else {
           installPending = true
           installAfter = Date().addingTimeInterval(60)
-          status = "Automatic install paused. Check the cache and OneDrive. Will retry."
+          status = connection.github == nil ? "Automatic install paused. Check the cache and OneDrive. Will retry." : "Check the Teams cache connection. EmoteSwap will retry when Teams is closed."
+          installationIssue = status
         }
       }
     }
@@ -534,7 +582,7 @@ import UniformTypeIdentifiers
           try Subscription.store(next)
           subscription = next
           libraryLease = nil
-          appRelease = nil
+          if switching { appRelease = nil }
           publisher = false
           folderWritable = false
           clearInboxState()
@@ -542,6 +590,8 @@ import UniformTypeIdentifiers
           showShared = true
           previews.removeAll()
           installPending = auto
+          installationIssue = ""
+          if running { reconcileGitHubInstall() }
           installAfter = Date().addingTimeInterval(2)
         }
         checkTime = Date()

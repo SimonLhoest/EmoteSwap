@@ -18,9 +18,11 @@ function post(Action,extra={}){
 }
 if(mac){
   say("platform","macOS");
+  say("welcomeAction","Connect the Teams cache");
+  say("welcomeHint","Click Connect Cache in the Mac folder picker. If Teams is open, choose Restart Teams when you’re ready.");
   document.querySelector(".hero .eyebrow").textContent="EmoteSwap for Mac";
   $("code").closest("label").hidden=true;
-  document.querySelector("#welcome .instruction p strong").nextSibling.textContent=" in Finder. View access is enough for the approved folder.";
+  document.querySelector("#welcome details .instruction p strong").nextSibling.textContent=" in Finder. View access is enough for the approved folder.";
   document.querySelector("#welcome .stack p").textContent="Choose the approved folder and compare the publisher code with the one you received separately.";
 
   document.querySelector("#scanPanel .instruction p strong").nextSibling.textContent=" in a draft and clear it. Quit Teams with ⌘Q before applying changes.";
@@ -101,6 +103,7 @@ function go(p){
   page=p;
   const connected=!!state?.Approved;
   const section=!connected&&p!=="setup"?"welcome":p;
+  if(!connected&&p==="setup")$("scanPanel").open=true;
   document.querySelectorAll("main section").forEach(s=>s.hidden=s.id!==section);
   document.querySelectorAll("[data-page]").forEach(b=>{
     b.setAttribute("aria-current",String(b.dataset.page===p));
@@ -171,6 +174,7 @@ function displayReport(r){
     const title=document.createElement("span"),status=document.createElement("small");
     title.textContent=catalog[p.Slot].character+"  "+p.Alias;
     status.textContent=r.Coverage[p.Slot]?r.Coverage[p.Slot]+" px":"Missing";
+    if(r.Remaining?.[p.Slot])status.textContent+=" · "+r.Remaining[p.Slot]+" pending";
     row.append(title,status);$("coverage").append(row);
   }
 }
@@ -179,24 +183,45 @@ function guide(v){
   show("guide",!!v.Approved);
   if(!v.Approved)return;
   function step(n,title,detail,label,target,skip=false){
-    say("guideStep",n===4?"Setup complete":"Setup  ·  "+n+" of 4");
+    say("guideStep",n===4?"Setup complete":n===3?"Finishing setup":"Next step");
     document.querySelectorAll("#track i").forEach((el,i)=>el.classList.toggle("active",i<n));
     say("guideTitle",title);say("guideDetail",detail);
     show("guideNext",!!target);say("guideNext",label);show("guideSkip",skip);
     $("guideNext").onclick=()=>{
-      if(target==="library"||target==="folders")go(target);
+      if(target==="restartTeams"){
+        ask("Restart Teams now?","Finish calls and save any work first. EmoteSwap will quit Teams normally, update the images and reopen Teams.","Restart Teams",()=>act("restartTeams",{},"Requesting a normal quit…"));
+      }else if(target==="library"||target==="folders")go(target);
       else if(target&& !$(target).disabled)$(target).click();
     };
   }
+  if(v.Restarting)return step(3,"Restarting Teams","EmoteSwap will reopen Teams after updating the images.");
+  if(v.Busy)return step(3,"Checking your emoji",v.Status||"Please wait while EmoteSwap checks your images.");
+  if(v.GitHub&&v.Refreshing&&!v.Signed)return step(1,"Checking GitHub","Verifying the latest library. Your existing emoji stay in place.");
   if(v.GitHub&&!v.Signed)return step(1,"GitHub sync paused","Check your connection and refresh to retry.","Retry","refresh");
   if(!v.Signed)return step(1,"Check your library","Let OneDrive finish syncing, then verify the approved folder.","Check folders","folders");
-  if(mac&&!v.Connected)return step(1,"Connect Teams","Choose the Cache folder. If needed, use Copy cache path below, then ⇧⌘G and ⌘V in the chooser.","Choose cache","choose");
+  if(mac&&!v.Connected)return step(1,"Connect Teams","Click Connect Cache in the folder picker. If it opens elsewhere, use Copy path in the picker, then ⇧⌘G, ⌘V and Return.","Connect Cache","choose");
   const r=v.Result;
-  if(r?.Current>0 && !v.Problem && !r.Skipped && !r.Locked && r.Matched===r.Available && (mac?!v.PendingInstall:v.CanAuto) && !scanOK){
+  if(v.GitHub&&v.InstallIssue)
+    return step(2,"Check Teams setup",v.InstallIssue,"Check again",mac||v.Stopped?"scan":"refresh");
+  if(v.GitHub&&!mac&&v.PreviouslyVerified&&!v.PendingInstall&&!v.Stopped&&!r)
+    return step(4,"Last install verified","This version of the library passed its last check. "+(v.Auto?"EmoteSwap will check again when you quit Teams.":"Automatic installs are off."),"View library","library");
+  if(v.GitHub&&v.Auto&&v.PendingInstall&&v.Stopped)
+    return step(3,"Installing emoji","Keep Teams closed. EmoteSwap checks the images and saves your originals automatically.");
+  if(r && !r.Available && !r.Current && !v.PendingInstall && !r.Skipped && !r.Locked)
+    return step(4,"Library is empty","There are no approved emoji right now. Leave EmoteSwap running to receive additions.","View library","library");
+  if(r?.Current>0 && !r.Incomplete && !v.Problem && !r.Skipped && !r.Locked && r.Matched===r.Available && !v.PendingInstall && (mac||v.CanAuto)){
     if(!v.Auto&&!skipAuto&&v.CanAuto)return step(3,"Keep emoji up to date","Leave EmoteSwap running. Approved library changes install when Teams closes.","Enable automatic updates","auto",true);
-    return step(4,"Your emoji are installed",v.GitHub?"Reopen Teams and try Travel and places. Leave EmoteSwap running to receive new emoji.":"Reopen Teams after installation. Try Travel and places in a chat. To submit suggestions, connect the optional inbox under Shared folders.","View library","library");
+    return step(4,"Your emoji are installed",v.GitHub?((v.Stopped?"Open Teams. ":"")+"Choose Emoji → Travel and places in a chat. "+(v.Auto?"Leave EmoteSwap running for updates.":"Automatic installs are off.")):"Reopen Teams after installation. Try Travel and places in a chat. To submit suggestions, connect the optional inbox under Shared folders.","View library","library");
   }
+  if(v.GitHub&&mac&&v.Auto&&!v.Stopped)
+    return step(2,"Restart Teams","Finish any calls first. EmoteSwap will close Teams, update your emoji and reopen it. You can also quit Teams yourself with ⌘Q.","Restart Teams","restartTeams");
+  if(v.GitHub&&!mac&&v.Auto&&v.PendingInstall&&!v.Stopped)
+    return step(2,"Quit Teams","Right-click Teams in the system tray and choose Quit. Keep EmoteSwap open. Wait for Setup complete before reopening Teams.");
+  if(r?.Current>0 && r.Incomplete && !v.Stopped && v.Auto)
+    return step(2,"Some images still need updating","Quit Teams completely and leave EmoteSwap running. Check the image counts below before reopening Teams.","Check again","refresh");
   if(!v.Stopped)return step(2,"Quit Teams",mac?"Press ⌘Q in Teams, then return here.":"Right-click Teams in the system tray and choose Quit.","Check again","refresh");
+  if(v.GitHub&&v.Auto&&r&&r.Incomplete&&!v.PendingInstall&&v.Stopped&&!scanOK)
+    return step(2,r.Current?"Some images still need updating":"Load Teams emoji once","Open Emoji → Travel and places in a Teams chat. Then quit Teams completely and wait for EmoteSwap. No message is needed.","Scan again","scan");
   if(!scanOK||!r)return step(2,"Check Teams","Scan before installing. A new Teams profile may need one smiley inserted and cleared in a draft first.","Scan Teams","scan");
   if($("apply").disabled)return step(2,"Check the scan results","Resolve any issues below and scan again.","Scan again","scan");
   return step(3,"Install the approved emoji","Keep Teams closed while EmoteSwap saves the originals and prepares your images.","Apply approved emoji","apply");
@@ -213,12 +238,13 @@ function update(v){
   state=v;
   if(changed){pictures={};filterRev="";scanOK=false;if(!old?.Approved||!v.Approved)page="library"}
   say("role",v.Role||(v.Approved?(v.Ready?"Contributor":"Viewer"):"Windows beta"));
-  say("syncStatus",v.Signed?"Library verified":v.Approved?"Sync paused":"No library yet");
+  say("syncStatus",v.Signed?"Library verified":v.Refreshing?"Checking library":v.Approved?"Sync paused":"No library yet");
   $("syncStatus").classList.toggle("ok",v.Signed);
   say("teams",v.Stopped?"Teams closed":"Teams open or closing");
   $("teams").classList.toggle("ok",v.Stopped);
   say("autoStatus",v.Auto?"Auto-apply on quit":"Keep open to sync");
   show("notice",!!v.Notice);say("notice",v.Notice);
+  if(v.Approved&&!old&&mac&&!v.Connected)page="setup";
   show("problem",!!v.Problem);say("problem",v.Problem);
   say("folderName",v.Approved);say("finger",v.Publisher);
   say("inboxName",v.InboxNote||v.Inbox||"No folder selected");
@@ -243,7 +269,8 @@ function update(v){
     $("apply").disabled=!v.Stopped||!v.Signed||!v.Connected;
     $("restore").disabled=!v.Stopped||!v.Connected||!v.Backup;
     if(v.Result)say("detail",v.Result.Summary);
-    if(v.Busy||!previousRequest)progress(v.Busy?v.Status:"");
+    if(v.Busy||v.Restarting||!previousRequest)
+      progress(v.Busy||v.Restarting?((v.Status||"Checking emoji…")+(v.Progress>0?" · "+v.Progress+"%":"")):"");
   }
   const github=!!v.GitHub;
   show("switchPanel",!github);show("reconnect",!github);show("manage",!!mac&&!github);
@@ -253,14 +280,24 @@ function update(v){
   say("sourceDetail",github?"Checks the main branch every five minutes. Refresh to check now. Disconnect to choose a folder instead.":"The publisher signs each update. EmoteSwap checks your folder every 15 seconds.");
   if(github){
     say("role","GitHub");
+    say("setupIntro",v.Signed?v.Items.length+" emoji from GitHub · Changes apply only on this device.":"Your local images stay in place while sync is paused.");
     say("autoText",v.CanAuto?"Keep EmoteSwap running. Merged changes install when Teams closes.":"Apply once to enable automatic installs.");
     document.querySelector("#suggest .content p").textContent="Propose artwork on GitHub. Everyone can see uploads.";
   }else if(!mac) document.querySelector("#suggest .content p").textContent="The publisher reviews requests in the shared inbox.";
   guide(v);
   if(changed)go(page);
+  if(v.GitHub&&v.Approved){
+    if(mac&&!v.Connected&&(!old||old.Connected))go("setup");
+    else if(v.PendingInstall&&v.Auto&&!v.Busy&&!v.Refreshing&&!v.Restarting&&v.Signed
+        &&(!old||!old.PendingInstall||!old.Signed||old.Busy||old.Revision!==v.Revision)&&page==="library")go("setup");
+  }
 }
 on("refresh",()=>{deferredVersion="";act("refresh")});
 function chooseGitHub(){
+  if(!state?.Approved){
+    justConnected=true;
+    return act("github",{Enabled:true},"Downloading the GitHub library…");
+  }
   ask("Follow SimonLhoest/EmoteSwap?", "Trust the public main branch for emoji images. EmoteSwap checks GitHub every five minutes. GitHub Releases will provide app updates. This replaces the folder connection on this device. Existing backups stay local. Automatic installs only run with Teams closed.", "Use GitHub", ()=>{
     justConnected=true;act("github",{},"Checking GitHub and downloading emoji…");
   });
@@ -365,9 +402,16 @@ window.EmoteReceive=e=>{
     case "done":
       if(e.Text==="scan"&&!failed&&state?.Result){scanOK=true;update(state)}
       if(e.Text==="apply"||e.Text==="restore"){scanOK=false;update(state)}
-      if(e.Text==="connect"||e.Text==="github"){if(!failed&&state?.Signed&&(e.Text!=="github"||state.GitHub)){$("code").value="";skipAuto=false;go(justConnected?"setup":"library")}justConnected=false}
+      if(e.Text==="connect"||e.Text==="github"){
+        if(!failed&&state?.Signed&&(e.Text!=="github"||state.GitHub)){
+          $("code").value="";skipAuto=false;go(justConnected?"setup":"library");
+          if(justConnected&&mac&&e.Text==="github"&&!state.Connected)
+            queueMicrotask(()=>{if(!working&&state?.GitHub&&!state.Connected)$("choose").click()});
+        }
+        justConnected=false;
+      }
       if(e.Text==="inbox"&&!failed&&state?.Ready){go("suggest")}
-      if(e.Text!=="tick"||!previousRequest){previousRequest=null;progress("");failed=false;}
+      if(e.Text!=="tick"||!previousRequest){previousRequest=null;if(!state?.Busy&&!state?.Restarting)progress("");failed=false;}
       break;
   }
 };

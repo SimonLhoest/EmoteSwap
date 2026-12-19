@@ -82,7 +82,7 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <button data-page="review" id="reviewNav" hidden><svg><use href="#folderIcon"/></svg>Inbox <span id="pending"></span></button>
 <button id="tools" hidden><svg><use href="#gridIcon"/></svg>Mac tools</button>
 </nav>
-<footer><div id="syncStatus" class="status">Getting ready</div><div id="autoStatus">Keep open to sync</div><hr><span id="platform">Windows beta</span> · 2.8<br>Local changes only</footer>
+<footer><div id="syncStatus" class="status">Getting ready</div><div id="autoStatus">Keep open to sync</div><hr><span id="platform">Windows beta</span> · 2.8.1<br>Local changes only</footer>
 </aside>
 <main>
 <header><span id="role" class="tag">EmoteSwap</span><div class="row"><span class="status" id="teams">Checking Teams</span><button id="refresh" title="Refresh" aria-label="Refresh"><svg><use href="#refreshIcon"/></svg>Refresh</button></div></header>
@@ -94,9 +94,11 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <div id="problem" role="alert" hidden></div><div id="notice" role="status" hidden></div>
 <section id="welcome" class="section" hidden>
 <div class="panel hero"><div class="eyebrow">EmoteSwap for Windows</div><h1>Bring your emoji to Teams</h1><p>Use your team’s collection in chats and reactions. People without the same pack see the original Teams emoji.</p><img src="data:image/png;base64,@@BRAND@@" alt=""></div>
-<div class="panel"><div class="eyebrow">Public library</div><h2>SimonLhoest/EmoteSwap</h2>
-<p>Get new emoji directly from GitHub after a pull request merges. No account or synced folder needed.</p>
-<div class="actions"><button id="github" class="primary">Use GitHub</button></div></div>
+<div class="panel"><h2>Set up once</h2>
+<div class="instruction"><span class="num">1</span><div><h3>Connect the public library</h3><p>Use SimonLhoest/EmoteSwap on GitHub. No account required.</p></div></div>
+<div class="instruction"><span class="num">2</span><div><h3 id="welcomeAction">Quit Teams</h3><p id="welcomeHint">Right-click Teams in the system tray and choose Quit. Reopen it when setup finishes.</p></div></div>
+<div class="actions"><button id="github" class="primary">Set up with GitHub</button></div>
+<p class="subtle">This enables automatic emoji updates while Teams is closed. EmoteSwap saves the original images locally. You can restore them anytime.</p></div>
 <details class="panel"><summary>Use a OneDrive folder instead</summary>
 <div class="instruction"><span class="num">1</span><div><h3>Sync the approved folder</h3><p>Find <strong>EmoteSwap</strong> in File Explorer. View access is enough. If OneDrive won’t sync a read-only folder, ask for a synced SharePoint location.</p></div></div>
 <div class="line"></div>
@@ -132,7 +134,7 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <h2 id="guideTitle"></h2><p id="guideDetail" aria-live="polite"></p>
 <div class="actions"><button class="primary" id="guideNext">Continue</button><button id="guideSkip" hidden>Skip</button></div>
 </div>
-<div class="panel" id="scanPanel">
+<details class="panel" id="scanPanel"><summary>Manual setup and image details</summary>
 <div class="instruction"><span class="num">1</span><div><h3>Prepare Teams</h3><p>On a new Teams profile, insert <strong>one smiley</strong> in a draft and clear it. Quit Teams from its system tray icon.</p></div></div>
 <div class="instruction"><span class="num">2</span><div><h3>Check compatibility</h3><p>Scan the local Teams emoji cache. You can review coverage before making changes.</p></div></div>
 <div class="actions"><button hidden id="path">Copy cache path</button><button hidden id="choose">Choose cache</button><button id="scan" class="primary">Scan Teams</button><button id="copyMissing" hidden>Copy missing emoji</button></div>
@@ -143,9 +145,9 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <p id="detail"></p><div id="limit" class="callout" hidden></div>
 <details><summary>Sizes by emoji</summary><div id="coverage"></div><p class="subtle">Teams uses 20, 30, 40, 50, 60 and 100 px images. Smaller sizes include reactions.</p></details>
 <div class="actions"><button id="apply" class="primary">Apply approved emoji</button></div>
-</div></div>
+</div></details>
 <div class="panel" id="autoPanel"><label class="check"><input id="auto" type="checkbox">Install approved updates when Teams closes</label><p id="autoText">Available after the first manual install. Leave EmoteSwap open or minimized.</p></div>
-<div class="panel"><h2>Undo local changes</h2><p>With Teams closed, restore matching originals from this PC’s backups. This also pauses automatic installs.</p><div class="actions"><button id="restore">Restore originals</button></div></div>
+<details class="panel"><summary>Undo local changes</summary><p>With Teams closed, restore matching originals from this PC’s backups. This also pauses automatic installs.</p><div class="actions"><button id="restore">Restore originals</button></div></details>
 </section>
 <section id="suggest" class="section" hidden>
 <div class="content"><h1>Suggest a change</h1><p>The publisher reviews each request on their Mac. Everyone with edit access to the inbox can see pending suggestions.</p></div>

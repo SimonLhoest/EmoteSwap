@@ -39,9 +39,10 @@ func fixture(
 }
 func publicFixture(
     name: String = "plunger", host: String = "teams.public.onecdn.static.microsoft", source: Data, edge: Int,
-    hasSHA: Bool = true, gzip: Bool = false, animated: Bool = false
+    hasSHA: Bool = true, gzip: Bool = false, animated: Bool = false,
+    fields: String = "", version: String = "v11"
 ) -> Data {
-    let path = "https://" + host + Slot.path + name + "/default/\(edge)\(animated ? "_anim" : "")_f.png?v=v11"
+    let path = "https://" + host + Slot.path + name + "/default/\(edge)\(animated ? "_anim" : "")_f.png?v=\(version)"
     let key = Data(("1/0/_dk_https://teams.microsoft.com https://teams.microsoft.com " + path).utf8)
     var data = Data()
     func put<T>(_ value: T) {
@@ -60,7 +61,7 @@ func publicFixture(
     put(UInt64(0))
     let coding=gzip ? "content-encoding: gzip\0" : ""
     let md5=Data(Insecure.MD5.hash(data:source)).base64EncodedString()
-    let header=Data(("HTTP/1.1 200 OK\0content-md5: \(md5)\0content-type: image/png\0"+coding+"content-length: "+String(source.count)+"\0cache-control: public, max-age=31536000\0\0").utf8)
+    let header=Data(("HTTP/1.1 200 OK\0content-md5: \(md5)\0content-type: image/png\0"+coding+fields+"content-length: "+String(source.count)+"\0cache-control: public, max-age=31536000\0\0").utf8)
     var info=Data(count:40)
     info.setLittle(36,UInt32(header.count))
     info.append(header)
@@ -158,6 +159,7 @@ func reject(_ f: () throws -> Void) {
       try testSharing()
       try testApprovals()
       try testFullColor()
+      try testPreparedVariants(in: data)
       let grin = try Data(contentsOf: here.appendingPathComponent("Resources/cheers.png"))
       let lip = try Data(contentsOf: here.appendingPathComponent("Resources/wow.gif"))
       let first = try Mapping.store("plunger", "Smile face", grin)

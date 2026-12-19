@@ -57,6 +57,7 @@ type pngInfo struct {
 	coding                           string
 	start, end, aligned, left, right int
 	public, seedable                 bool
+	variesByEncoding, publicOrigin   bool
 	checksum                         []byte
 }
 
@@ -86,6 +87,7 @@ func metadata(b []byte, length int) (pngInfo, error) {
 	}
 	hasType := false
 	mayCopy := true
+	safeTemplate := true
 	for j := s + i + 1; j < end-1; {
 		n := bytes.IndexByte(b[j:end], 0)
 		if n < 2 {
@@ -145,6 +147,15 @@ func metadata(b []byte, length int) (pngInfo, error) {
 			if strings.Contains(val, "*") || strings.Contains(val, "cookie") || strings.Contains(val, "authorization") {
 				return p, errCache
 			}
+			if val != "accept-encoding" || p.variesByEncoding {
+				safeTemplate = false
+			}
+			p.variesByEncoding = true
+		case "access-control-allow-origin":
+			if val != "*" || p.publicOrigin {
+				safeTemplate = false
+			}
+			p.publicOrigin = true
 		case "set-cookie", "www-authenticate", "proxy-authenticate", "location", "authentication-info", "authorization", "cookie", "content-location", "signature", "signature-input", "content-range", "digest", "content-digest", "repr-digest":
 			return p, errCache
 		}
@@ -153,8 +164,8 @@ func metadata(b []byte, length int) (pngInfo, error) {
 	if !hasType {
 		return p, errCache
 	}
-	p.seedable = p.public
-	p.public = p.public && mayCopy
+	p.seedable = p.public && safeTemplate
+	p.public = p.seedable && mayCopy
 	return p, nil
 }
 func (p pngInfo) resize(b []byte, n int) []byte {

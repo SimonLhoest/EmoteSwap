@@ -15,5 +15,5 @@ for cpu in amd64 arm64; do
  cp "$out/win/$cpu/Third Party Notices.txt" notices.txt
  export GOARCH="$cpu" GOOS=windows CGO_ENABLED=0
  go vet ./...
- go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o "$out/EmoteSwap-2.8-Windows-$label-Setup.exe" .
+ go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o "$out/EmoteSwap-2.8.1-Windows-$label-Setup.exe" .
 done

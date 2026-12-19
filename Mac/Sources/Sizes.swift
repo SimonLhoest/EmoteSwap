@@ -14,6 +14,10 @@ enum EmojiSizes {
     private(set) var frames: Int
     let version: String
     let layout: PNGLengths
+    // Chromium stores the request variant separately from the response headers.
+    // Keep its matching public selector. Never propagate arbitrary header values.
+    private(set) var variesByEncoding = false
+    private(set) var publicOrigin = false
 
     init?(_ source: Entry, file: URL) {
       let slot = source.slot
@@ -58,11 +62,12 @@ enum EmojiSizes {
           "authorization", "cookie", "content-location", "signature", "signature-input":
           return nil
         case "vary":
-          if pair[1].contains("*") || pair[1].contains("cookie")
-            || pair[1].contains("authorization")
-          {
-            return nil
-          }
+          guard !variesByEncoding, pair[1].trimmingCharacters(in: .whitespaces) == "accept-encoding"
+          else { return nil }
+          variesByEncoding = true
+        case "access-control-allow-origin":
+          guard !publicOrigin, pair[1].trimmingCharacters(in: .whitespaces) == "*" else { return nil }
+          publicOrigin = true
         default: break
         }
       }
@@ -98,7 +103,9 @@ enum EmojiSizes {
     private func metadata(_ length: Int) -> Data {
       var data = layout.data.subdata(in: 0..<layout.start)
       let coding = entry.storage == .plain ? "" : "content-encoding: " + (entry.storage == .gzip ? "gzip" : "br") + "\0"
-      data.append(contentsOf: ("HTTP/1.1 200 OK\0content-type: image/png\0" + coding
+      let vary = variesByEncoding ? "vary: accept-encoding\0" : ""
+      let origin = publicOrigin ? "access-control-allow-origin: *\0" : ""
+      data.append(contentsOf: ("HTTP/1.1 200 OK\0content-type: image/png\0" + coding + vary + origin
         + "cache-control: public, max-age=31536000\0content-length: \(length)\0\0").utf8)
       data.setLittle(layout.start - 4, UInt32(data.count - layout.start))
       while data.count % 4 != 0 { data.append(0) }
@@ -199,11 +206,23 @@ enum EmojiSizes {
     return true
   }
 
+  // Report and installation must agree on which public hosts support
+  // prefill, even if every image for a particular slot was evicted.
+  static func verifiedTemplate(_ c: Candidate, journal: Ledger) -> Template? {
+    guard let source = try? verifiedRead(c, checkScan: true), !journal.wasAdded(source),
+      let template = Template(source, file: c.file),
+      let original = try? (journal.original(source) ?? source.payload),
+      template.layout.matchesOriginal(original, storage: source.storage)
+    else { return nil }
+    return template
+  }
+
   static func fill(
     folder: URL, slots: [Candidate], choices: [String: Mapping], shared: ShelfIndex?,
-    journal: inout Ledger, result: inout Outcome
+    journal: inout Ledger, result: inout Outcome, progress: (Int, Int) -> Void
   ) throws {
     let directory = try Cache.validateFolder(folder)
+    let existing = Dictionary(grouping: slots.filter { choices[$0.slot.name] != nil }, by: { $0.file.lastPathComponent })
     var considered = Set<String>()
     var addedBytes = 0
     let active = choices.filter { $0.value.valid && catalogue[$0.key] != nil }
@@ -216,10 +235,7 @@ enum EmojiSizes {
       guard !teamsRunning() else { throw SwapError.message("Quit Teams to finish preparing sizes.") }
       guard Cache.entryName(c.file.lastPathComponent),
         c.file.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
-        let source = try? verifiedRead(c, checkScan: true), !journal.wasAdded(source),
-        let template = Template(source, file: c.file),
-        let original = try? (journal.original(source) ?? source.payload),
-        template.layout.matchesOriginal(original, storage: source.storage)
+        let template = verifiedTemplate(c, journal: journal)
       else { continue }
       if catalogue[c.slot.name] != nil && seeds[host] == nil { seeds[host] = (c, template) }
       if let map = choices[c.slot.name], map.valid {
@@ -239,7 +255,9 @@ enum EmojiSizes {
         }
       }
     }
-    for (c, template, map) in plans {
+    for (i, plan) in plans.enumerated() {
+      progress(i, plans.count)
+      let (c, template, map) = plan
       let source = template.entry
       let group = try template.fileName(100)
       guard considered.insert(group).inserted else { continue }
@@ -247,7 +265,20 @@ enum EmojiSizes {
       for edge in widths {
         let name = try template.fileName(edge)
         let target = directory.appendingPathComponent(name)
-        guard Cache.entryName(name), vacant(target) else { continue }
+        guard Cache.entryName(name) else { continue }
+        // Older versions dropped Vary when preparing sizes. Only rebuild a
+        // generated image if its exact installed payload has a local receipt.
+        var prior: Entry?
+        if !vacant(target) {
+          guard let seen = existing[name]?.first, seen.file.standardizedFileURL == target.standardizedFileURL,
+            let old = try? verifiedRead(seen, checkScan: true), journal.wasAdded(old),
+            let oldPlan = Template(old, file: target),
+            old.shape.frames == template.frames,
+            (template.variesByEncoding && !oldPlan.variesByEncoding)
+              || (template.publicOrigin && !oldPlan.publicOrigin)
+          else { continue }
+          prior = old
+        }
         do {
           if art == nil { art = try Artwork(map.read(fullQuality: true)) }
           guard let artwork = art else { throw SwapError.message("Missing image.") }
@@ -258,15 +289,22 @@ enum EmojiSizes {
             result.skipped.append("Extra sizes deferred until the next install.")
             return
           }
-          guard !teamsRunning(), vacant(target), try verifiedRead(c).blob == source.blob else {
+          func writable() -> Bool {
+            guard let prior else { return vacant(target) }
+            guard prior.keyHash == fresh.keyHash, let seen = existing[name]?.first else { return false }
+            return (try? verifiedRead(seen, checkScan: true).blob) == prior.blob
+          }
+          guard !teamsRunning(), writable(), try verifiedRead(c).blob == source.blob else {
             throw SwapError.message("Source changed during install.")
           }
           let owner = shared?.items[map.id]?.mapping != nil ? shared?.uuid : nil
-          try journal.recordAdded(fresh, library: owner)
-          guard !teamsRunning(), vacant(target) else {
+          try journal.recordAdded(fresh, library: owner,
+            stamp: RenderStamp(map, fullQuality: true, moving: frames > 1, compact: false))
+          guard !teamsRunning(), writable() else {
             throw SwapError.message("Teams reopened or added this size.")
           }
-          try fresh.blob.write(to: target, options: [.withoutOverwriting])
+          try fresh.blob.write(to: target, options: prior == nil ? .withoutOverwriting : .atomic)
+          if prior != nil { result.rebuilt.insert(fresh.keyHash) }
           let candidate = Candidate(
             file: target, keyHash: fresh.keyHash, slot: fresh.slot, shape: fresh.shape,
             keyLength: fresh.range.lowerBound - 24, byteCount: fresh.range.count,

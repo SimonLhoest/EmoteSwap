@@ -45,6 +45,15 @@ enum Sheet: String, Identifiable {
   @Published var syncNote = "Choose a synced folder once to follow a library."
   @Published var checkTime: Date?
   @Published var installPending = false
+  @Published var installationIssue = ""
+  func reconcileGitHubInstall() {
+    guard let sub = subscription, sub.github != nil, sub.autoApply, connected,
+      result.inspected > 0 else { return }
+    installPending = !result.isInstalled(sub.index, fullQuality: fullQuality, prepareSizes: prepareSizes)
+    if !installPending { installationIssue = "" }
+  }
+  @Published var restartRequest: URL?
+  var restartTimeout: Date = .distantPast
   @Published var libraryReady = false
   @Published var syncProblem = false
   var pendingAbsences = Set<String>()
@@ -226,6 +235,10 @@ enum Sheet: String, Identifiable {
             self.scan(interactive: false)
           }
         }
+        if self.restartRequest != nil && current && !self.busy && Date() >= self.restartTimeout {
+          self.restartRequest = nil
+          self.status = "Teams is still running. Quit it with ⌘Q when you’re ready."
+        }
         self.syncTick(teamsJustClosed: closed)
       }
     }
@@ -256,11 +269,11 @@ enum Sheet: String, Identifiable {
     panel.title = "Connect the Teams emoji cache"
     panel.message =
       subscription?.autoApply == true
-      ? "Choose “Cache” inside WV2Profile_tfw. Scan Cache remembers this folder and automatically installs approved emoji when Teams is closed. To disable this, cancel and use Manage."
-      : "Choose “Cache” inside WV2Profile_tfw. Use ⇧⌘G and paste the path below if needed."
+      ? "Click Connect Cache to allow EmoteSwap to update Teams emoji images. This folder is remembered on this Mac."
+      : "Connect the Cache folder to scan the Teams emoji images. Open the disclosure arrow if you need the exact path."
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
-    panel.prompt = "Scan Cache"
+    panel.prompt = "Connect Cache"
     let field = NSHostingView(
       rootView: VStack(alignment: .leading, spacing: 9) {
         Text(teamsCache.path + "/").font(.system(.caption, design: .monospaced)).textSelection(
@@ -274,8 +287,8 @@ enum Sheet: String, Identifiable {
       }.frame(width: 530, alignment: .leading).padding(6))
     field.frame = NSRect(origin: .zero, size: field.fittingSize)
     panel.accessoryView = field
-    panel.isAccessoryViewDisclosed = true
-    panel.directoryURL = teamsCache.deletingLastPathComponent()
+    panel.isAccessoryViewDisclosed = false
+    panel.directoryURL = teamsCache
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
       _ = try Cache.validateFolder(url)
@@ -382,9 +395,16 @@ enum Sheet: String, Identifiable {
         names = found.names
         rows = Dictionary(grouping: found.candidates, by: { $0.slot.name })
         originals.removeAll()
-        connected = found.inspected > 0
+        connected = true
         status = "Found \(names.count) emoji and \(found.candidates.count) PNGs."
-        if !connected { status = "No readable entries. Reselect Cache." }
+        if found.inspected == 0 || found.candidates.isEmpty {
+          installationIssue = SharedInstall.EmptyCache().localizedDescription
+          status = installationIssue
+          installPending = false
+        } else {
+          installationIssue = ""
+          reconcileGitHubInstall()
+        }
         try? diagnostic().write(
           to: home.appendingPathComponent("Last check.txt"), atomically: true, encoding: .utf8)
       } catch {

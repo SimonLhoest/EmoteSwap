@@ -68,6 +68,46 @@ func (m Movie) at(i, n int) int {
 	}
 	return len(m.Frames) - 1
 }
+
+// Teams advances native emoji sheets at 24 fps. Sample whole loops so
+// short source clips don't stretch over the entire strip.
+func (m Movie) spriteIndex(i, frames int) int {
+	if len(m.Frames) <= 1 {
+		return 0
+	}
+	duration := sumMS(m.Delays)
+	if duration <= 0 {
+		return 0
+	}
+	loops := max(1, min(frames/2, (frames*1000+12*duration)/(24*duration)))
+	tick := (i * loops % frames) * duration / frames
+	for j, delay := range m.Delays {
+		tick -= delay
+		if tick < 0 {
+			return j
+		}
+	}
+	return len(m.Frames) - 1
+}
+
+// Avoid a 100 ms hold in players that clamp 10 ms durations.
+func playbackDelays(input []int) []int {
+	out := append([]int(nil), input...)
+	extra := 0
+	for i, d := range out {
+		out[i] = max(11, d)
+		extra += out[i] - d
+	}
+	for i, d := range out {
+		if extra == 0 {
+			break
+		}
+		take := min(d-11, extra)
+		out[i] -= take
+		extra -= take
+	}
+	return out
+}
 func copyNRGBA(src image.Image) *image.NRGBA {
 	r := src.Bounds()
 	dst := image.NewNRGBA(image.Rect(0, 0, r.Dx(), r.Dy()))
@@ -462,7 +502,7 @@ func (m Movie) encode(edge, limit, strip int) ([]byte, error) {
 		last := -1
 		var frame *image.NRGBA
 		for i := 0; i < strip; i++ {
-			j := m.at(i, strip)
+			j := m.spriteIndex(i, strip)
 			if j != last {
 				frame = square(m.Frames[j], edge)
 				last = j
@@ -477,6 +517,7 @@ func (m Movie) encode(edge, limit, strip int) ([]byte, error) {
 	}
 	var out bytes.Buffer
 	total := sumMS(m.Delays)
+	delays := playbackDelays(m.Delays)
 	seq := uint32(0)
 	for i := 0; i < n; i++ {
 		b, e := onePNG(alphaFrame{square(m.Frames[m.at(i, n)], edge)})
@@ -494,7 +535,7 @@ func (m Movie) encode(edge, limit, strip int) ([]byte, error) {
 		seq++
 		be.PutUint32(f[4:], uint32(edge))
 		be.PutUint32(f[8:], uint32(edge))
-		delay := m.Delays[i]
+		delay := delays[i]
 		if len(m.Frames) != n {
 			delay = (i+1)*total/n - i*total/n
 		}

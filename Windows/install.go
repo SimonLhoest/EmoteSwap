@@ -17,7 +17,10 @@ import (
 // An install receipt points only to an original PNG, never a whole cache
 // file, chat, URL, profile name, or response headers. Both its key and the
 // currently installed image must match. The journal is written first.
+const rendererVersion = 2
+
 type receipt struct {
+	Renderer                                             int
 	Schema                                               int
 	Slot, KeyHash, Installed, Original, Picture, Library string
 	Edge, Strip                                          int
@@ -105,7 +108,7 @@ func (a *archive) original(r *receipt, c *entry) ([]byte, error) {
 	return b, nil
 }
 func (a *archive) save(c *entry, orig []byte, library, picture string, quality renderInfo) error {
-	p := receipt{Schema: 1, Slot: c.slot, KeyHash: c.id(), Installed: sha(c.body), Library: library, Picture: picture, Edge: c.edge, Strip: c.shape, Coding: c.info.coding, Added: len(orig) == 0, Quality: quality}
+	p := receipt{Renderer: rendererVersion, Schema: 1, Slot: c.slot, KeyHash: c.id(), Installed: sha(c.body), Library: library, Picture: picture, Edge: c.edge, Strip: c.shape, Coding: c.info.coding, Added: len(orig) == 0, Quality: quality}
 	if !p.Added {
 		p.Original = sha(orig)
 		path := filepath.Join(a.dir, p.Original+".pngdata")
@@ -137,10 +140,11 @@ type report struct {
 	Scanned, Recognized, Matched, Available, Changed, Created, Restored, Current, Skipped, Locked, Motion, Still, Compact, Incomplete int
 	Missing                                                                                                                           []string
 	Coverage                                                                                                                          map[string]string
+	Remaining                                                                                                                         map[string]int
 }
 
 func (r report) summary() string {
-	return fmt.Sprintf("EmoteSwap 2.8 Windows beta\nLayout %s\nChecked %d entries, recognized %d public emoji images\nMatched %d of %d assignments\nChanged %d, created %d, restored %d, current %d\nMoving %d, still fallbacks %d, compact %d\nSkipped %d, locked %d, incomplete sizes %d", r.Layout, r.Scanned, r.Recognized, r.Matched, r.Available, r.Changed, r.Created, r.Restored, r.Current, r.Motion, r.Still, r.Compact, r.Skipped, r.Locked, r.Incomplete)
+	return fmt.Sprintf("EmoteSwap 2.8.1 Windows beta\nLayout %s\nChecked %d entries, recognized %d public emoji images\nMatched %d of %d assignments\nChanged %d, created %d, restored %d, current %d\nMoving %d, still fallbacks %d, compact %d\nSkipped %d, locked %d, incomplete sizes %d", r.Layout, r.Scanned, r.Recognized, r.Matched, r.Available, r.Changed, r.Created, r.Restored, r.Current, r.Motion, r.Still, r.Compact, r.Skipped, r.Locked, r.Incomplete)
 }
 func (r *report) quality(q renderInfo) {
 	if q.Motion {
@@ -155,11 +159,32 @@ func (r *report) quality(q renderInfo) {
 }
 func status(scan snapshot, a *archive, l *Library) (report, error) {
 	r := report{Layout: scan.Layout, Scanned: scan.Scanned, Recognized: scan.Recognized, Skipped: scan.Skipped, Locked: scan.Locked, Coverage: map[string]string{}, Missing: []string{}}
+	r.Remaining = map[string]int{}
 	slots := map[string]map[int]bool{}
+	type variant struct {
+		slot, host string
+		edge       int
+		strip      bool
+	}
+	present := map[variant]bool{}
+	hosts := map[string]bool{}
+	for host := range scan.seeds {
+		hosts[host] = true
+	}
+	// Compute the expected artwork hash once, even for large animated packs.
+	hashes := map[string]string{}
+	if l != nil {
+		for slot, art := range l.Images {
+			hashes[slot] = sha(art.image())
+		}
+	}
 	for _, item := range scan.entries {
 		p, e := a.find(item)
 		if e != nil {
 			return r, e
+		}
+		if l != nil && l.Images[item.slot] != nil && (p == nil || p.Library != l.Library || p.Picture != hashes[item.slot] || p.Renderer != rendererVersion) {
+			r.Remaining[item.slot]++
 		}
 		if p != nil {
 			r.Current++
@@ -173,6 +198,10 @@ func status(scan snapshot, a *archive, l *Library) (report, error) {
 			slots[item.slot] = map[int]bool{}
 		}
 		slots[item.slot][item.edge] = true
+		if item.simple != nil && item.canExtend {
+			host := hostFor(item.key)
+			present[variant{item.slot, host, item.edge, item.strip}] = true
+		}
 	}
 	if l != nil {
 		r.Available = len(l.Images)
@@ -192,7 +221,19 @@ func status(scan snapshot, a *archive, l *Library) (report, error) {
 					sizes = append(sizes, strconv.Itoa(width))
 				}
 			}
-			if len(sizes) < len(widths) {
+			// A strip on one host cannot stand in for the square on the other.
+			// Only expect prefill for public partitions with a verified seed.
+			for host := range hosts {
+				for _, width := range widths {
+					if !present[variant{k, host, width, false}] {
+						r.Remaining[k]++
+					}
+					if catalog[k].Frames > 1 && !present[variant{k, host, width, true}] {
+						r.Remaining[k]++
+					}
+				}
+			}
+			if len(sizes) < len(widths) || r.Remaining[k] > 0 {
 				r.Incomplete++
 			}
 			r.Coverage[k] = strings.Join(sizes, ", ")
@@ -325,8 +366,18 @@ func (i installer) run(l *Library, mode string) (report, error) {
 				template := string(c.key[:c.digits]) + "#" + string(c.key[c.digits+len(strconv.Itoa(c.edge)):])
 				sources[template] = c
 			}
-			if art != nil && prev != nil && prev.Picture == artHash && prev.Library == l.Library {
-				continue
+			plan := c
+			if art != nil && prev != nil {
+				if prev.Added && c.canExtend && c.simple != nil {
+					if seed := snap.seeds[hostFor(c.key)]; seed != nil && ((seed.info.variesByEncoding && !c.info.variesByEncoding) || (seed.info.publicOrigin && !c.info.publicOrigin)) {
+						if fresh := seed.plan(k, c.shape, c.version()); fresh != nil && fresh.group() == c.group() {
+							plan = fresh
+						}
+					}
+				}
+				if plan == c && prev.Picture == artHash && prev.Library == l.Library && prev.Renderer == rendererVersion {
+					continue
+				}
 			}
 			orig, e := a.original(prev, c)
 			if e != nil {
@@ -347,7 +398,7 @@ func (i installer) run(l *Library, mode string) (report, error) {
 					}
 				}
 			} else {
-				fresh, q, e := getImage(c, c.edge)
+				fresh, q, e := getImage(plan, c.edge)
 				if e != nil {
 					r.Skipped++
 					continue
@@ -356,7 +407,7 @@ func (i installer) run(l *Library, mode string) (report, error) {
 					continue
 				}
 				if c.simple != nil {
-					newCell, e = c.compose(fresh, c.edge)
+					newCell, e = plan.compose(fresh, c.edge)
 				} else {
 					cp := *c
 					cp.body = fresh
@@ -373,7 +424,10 @@ func (i installer) run(l *Library, mode string) (report, error) {
 						return r, e
 					}
 				}
-				if bytes.Equal(fresh, c.body) {
+				if bytes.Equal(newCell.data(), c.data()) {
+					if prev != nil && (prev.Renderer != rendererVersion || prev.Picture != artHash || prev.Library != l.Library) {
+						verify[c.id()] = sha(c.body)
+					}
 					continue
 				}
 			}

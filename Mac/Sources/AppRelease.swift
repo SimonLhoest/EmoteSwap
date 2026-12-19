@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 struct AppRelease {
-  static let version = "2.8"
+  static let version = "2.8.1"
   static let key = Data(base64Encoded: "9nPxKkhXUUMd7/WUO/np8ilTuarzwteKR/+IQRYQTH4=")!
   struct Envelope: Decodable { let body, signature: Data }
   struct Document: Decodable {

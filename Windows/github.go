@@ -149,6 +149,7 @@ func (c *client) githubSync() error {
 	if e = atomicFile(filepath.Join(c.githubDir(), l.Hash+".json"), raw); e != nil {
 		return githubError
 	}
+	switching := !c.conf.GitHub
 	next := configuration{GitHub: true, Trust: l.pin(), Auto: c.conf.Auto, Layout: c.conf.Layout}
 	if e = c.save(next); e != nil {
 		return e
@@ -156,8 +157,12 @@ func (c *client) githubSync() error {
 	c.live = l
 	c.online = true
 	c.canSuggest = false
-	c.update = nil
-	c.nextReleaseCheck = time.Time{}
+	// Refresh the update channel on connection. Later artwork edits do
+	// not invalidate an already verified installer for this same source.
+	if switching {
+		c.update = nil
+		c.nextReleaseCheck = time.Time{}
+	}
 	c.draft = nil
 	c.queued = next.Auto
 	c.latest = nil

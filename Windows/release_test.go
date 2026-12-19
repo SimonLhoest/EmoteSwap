@@ -52,16 +52,20 @@ func TestRealRelease(t *testing.T) {
 		t.Skip()
 	}
 	for _, arch := range []string{"amd64", "arm64"} {
-		if checkApp(base, "2.6", arch, releaseKey) == nil || checkApp(base, appVersion, arch, releaseKey) != nil {
+		if checkApp(base, "2.8", arch, releaseKey) == nil || checkApp(base, appVersion, arch, releaseKey) != nil {
 			t.Fatal(arch)
 		}
 	}
 }
 
 func TestMacOnlyRelease(t *testing.T) {
- base:=os.Getenv("ES_MAC_ONLY_TEST")
- if base==""{t.Skip()}
- for _,arch:=range []string{"amd64","arm64"} {
-  if checkApp(base,appVersion,arch,releaseKey)!=nil{t.Fatal("Mac patch offered to Windows",arch)}
- }
+	base := os.Getenv("ES_MAC_ONLY_TEST")
+	if base == "" {
+		t.Skip()
+	}
+	for _, arch := range []string{"amd64", "arm64"} {
+		if checkApp(base, appVersion, arch, releaseKey) != nil {
+			t.Fatal("Mac patch offered to Windows", arch)
+		}
+	}
 }

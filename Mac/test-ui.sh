@@ -16,3 +16,7 @@ swiftc -D EMOTESWAP_TEST -module-cache-path "$CLANG_MODULE_CACHE_PATH" -target "
 codesign --force --sign - "$work"/WindowChecks.app
 cd "$work"
 ./WindowChecks.app/Contents/MacOS/WindowChecks
+if [[ -n "${EMOTESWAP_TEST_SCREENSHOTS:-}" ]]; then
+  mkdir -p "$EMOTESWAP_TEST_SCREENSHOTS"
+  cp mac-*.png "$EMOTESWAP_TEST_SCREENSHOTS/"
+fi

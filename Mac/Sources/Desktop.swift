@@ -177,41 +177,56 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
       "Loading": m.loadingReviews,
       "Signed": signed, "Ready": signed && (m.publisher ? m.folderWritable : m.suggestionsWritable),
       "Stopped": !m.running, "Auto": m.subscription?.autoApply == true, "CanAuto": index != nil,
+      "Restarting": m.restartRequest != nil,
+      "InstallIssue": m.installationIssue,
+      "Refreshing": m.refreshing,
+      "Progress": min(100, max(0, Int(m.progress * 100))),
       "PendingInstall": m.installPending, "Busy": m.busy, "Status": m.status, "Connected": m.connected, "Backup": m.hasBackup,
       "Problem": m.syncProblem ? m.syncNote : "",
-      "Notice": signed && m.installPending ? m.libraryHint : "",
+      "Notice": signed && m.installPending && m.connected && !m.busy && m.restartRequest == nil
+        && m.installationIssue.isEmpty ? m.libraryHint : "",
       "Items": maps.map {
         ["Slot": $0.id, "Alias": $0.label, "Moving": $0.animate] as [String: Any]
       },
     ]
     if m.connected {
       let keys = Set(maps.map(\.id))
+      let expected = Dictionary(uniqueKeysWithValues: maps.map { ($0.id, $0) })
       var coverage = [String: String]()
       var installed = 0
       var motion = 0
       var incomplete = 0
+      var remaining = [String: Int]()
+      let animated = Set(maps.filter(\.animate).map(\.id))
       for key in keys {
         let rows = m.rows[key] ?? []
         let edges = Set(rows.map { $0.shape.edge })
         if !edges.isEmpty {
           coverage[key] = edges.sorted().map(String.init).joined(separator: ", ")
         }
-        if !edges.isSuperset(of: [20, 30, 40, 50, 60, 100]) { incomplete += 1 }
-        let changed = rows.filter { m.result.altered.contains($0.keyHash) }
+        let changed = rows.filter { row in
+          guard let index, let map = expected[key] else { return false }
+          return m.result.current(row.keyHash, map: map, owner: index.uuid, fullQuality: m.fullQuality)
+        }
+        let outstanding = max(rows.count - changed.count, m.fullQuality && m.prepareSizes
+          ? m.result.missingVariants(rows, id: key) : 0)
+        if outstanding > 0 { remaining[key] = outstanding }
+        if rows.isEmpty || outstanding > 0 { incomplete += 1 }
         installed += changed.count
-        if changed.contains(where: { $0.shape.frames > 1 }) { motion += 1 }
+        if animated.contains(key) && changed.contains(where: { m.result.moving.contains($0.keyHash) }) { motion += 1 }
       }
       v["Result"] =
         [
           "Layout": "Teams cache", "Matched": coverage.count, "Available": keys.count,
           "Current": installed, "Motion": motion, "Coverage": coverage,
-          "Missing": Array(keys.subtracting(coverage.keys)),
+          "Missing": Array(keys.subtracting(coverage.keys)), "Incomplete": incomplete,
+          "Remaining": remaining, "Skipped": m.result.skipped, "Locked": m.result.denied,
           "Summary":
-            "\(incomplete) emoji with missing sizes · \(m.result.skipped) skipped · \(m.result.denied) unreadable",
+            "\(incomplete) emoji with missing or original images · \(m.result.skipped) skipped · \(m.result.denied) unreadable",
         ] as [String: Any]
     }
     send("state", "", ["View": v])
-    if let action = pending, !m.busy && !m.refreshing {
+    if let action = pending, !m.busy && !m.refreshing && m.restartRequest == nil {
       pending = nil
       send("done", action)
     }
@@ -295,14 +310,14 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
       if m.publisher { m.loadReviews(page: cmd["Offset"] as? Int ?? 0) }
       return
     case "tools":
-      if !m.busy { tools() }
+      if !m.busy && m.restartRequest == nil { tools() }
       return
     case "manage":
-      if !m.busy { m.sheet = .library }
+      if !m.busy && m.restartRequest == nil { m.sheet = .library }
       return
     default: break
     }
-    guard !m.busy, pending == nil else {
+    guard !m.busy, m.restartRequest == nil, pending == nil else {
       send("error", "Please wait for the current task.")
       send("done", action)
       return
@@ -330,6 +345,11 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     case "unlinkInbox": m.disconnectInbox()
     case "disconnect": m.disconnectLibrary()
     case "choose": m.choose()
+    case "restartTeams":
+      guard current, m.libraryReady, !m.refreshing, m.connected, m.running,
+        m.restartRequest == nil, m.subscription?.autoApply == true, m.subscription?.github != nil
+      else { send("error", "Check Teams setup and try again."); return }
+      m.requestTeamsRestart()
     case "scan": if m.connected { m.scan() }
     case "auto": m.setAutomatic(cmd["Enabled"] as? Bool == true)
     case "apply", "restore":

@@ -1,8 +1,8 @@
-EmoteSwap 2.8
-1. Download your installer from https://github.com/SimonLhoest/EmoteSwap/releases/latest
-   Mac: unzip Mac-Setup and open EmoteSwap Setup. Windows: run x64-Setup or ARM64-Setup.
-2. Quit any old EmoteSwap. Install, open EmoteSwap and select Use GitHub (under Sources if already connected).
-3. Quit Teams completely. In Teams setup, choose the cache if prompted, scan and apply.
-4. Enable automatic installs and leave EmoteSwap running. Reopen Teams and try Travel and places.
+EmoteSwap 2.8.1
 
-To add artwork, see https://github.com/SimonLhoest/EmoteSwap/blob/main/Library/CONTRIBUTING.md
+1. Quit any older EmoteSwap. Unzip Mac Setup or run Windows Setup, then open EmoteSwap.
+2. Select Set up with GitHub. On Mac, click Connect Cache once.
+3. Choose Restart Teams on Mac. On Windows, quit Teams from the tray and reopen after Setup complete.
+
+Try Emoji → Travel and places. Leave EmoteSwap running for updates.
+https://github.com/SimonLhoest/EmoteSwap#install-in-three-steps

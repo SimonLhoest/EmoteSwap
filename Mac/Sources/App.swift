@@ -486,7 +486,7 @@ struct QuickPicker: View {
             .caption
           ).foregroundStyle(.secondary).lineLimit(1)
         Spacer()
-        if onPick == nil { Button("Quit") { NSApp.terminate(nil) }.disabled(model.busy) }
+        if onPick == nil { Button("Quit") { NSApp.terminate(nil) }.disabled(model.busy || model.restartRequest != nil) }
       }
     }.padding(16).frame(width: 355)
       .onAppear {
@@ -499,9 +499,15 @@ struct QuickPicker: View {
 @main struct EmoteSwap: App {
   @StateObject private var model = Model()
   var body: some Scene {
-    Window("EmoteSwap 2.8", id: "main") { DesktopView(model: model) }
+    Window("EmoteSwap 2.8.1", id: "main") { DesktopView(model: model) }
       .defaultSize(width: 1080, height: 770)
-      .commands { CommandGroup(replacing: .newItem) {} }
+      .commands {
+        CommandGroup(replacing: .newItem) {}
+        CommandGroup(replacing: .appTermination) {
+          Button("Quit EmoteSwap") { NSApp.terminate(nil) }
+            .keyboardShortcut("q").disabled(model.busy || model.restartRequest != nil)
+        }
+      }
     MenuBarExtra("EmoteSwap", systemImage: "face.smiling.inverse") { QuickPicker(model: model) }
       .menuBarExtraStyle(.window)
   }

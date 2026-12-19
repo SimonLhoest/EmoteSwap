@@ -211,6 +211,9 @@ struct Artwork {
     // ImageIO rounds some 20ms and 40ms delays down to 19ms and 39ms.
     // Record rational millisecond delays, including variable-length holds.
     if frameCount > 1 {
+      // Some image players turn a 10 ms frame into a 100 ms hold.
+      // Keep the intended loop length by borrowing from longer holds.
+      delays = Self.playbackDelays(delays)
       var i = 8
       var frame = 0
       while i + 12 <= outputBytes.count {
@@ -255,15 +258,35 @@ struct Artwork {
     else { throw SwapError.message("Full-quality PNG did not pass verification.") }
     return Rendered(png: data, steps: steps, palette: 0)
   }
-  // A Teams animated emoji texture is a vertical sheet of square frames.
+  static func playbackDelays(_ delays: [Int]) -> [Int] {
+    var adjusted = delays.map { max(11, $0) }
+    var excess = adjusted.reduce(0, +) - delays.reduce(0, +)
+    for i in adjusted.indices where excess > 0 {
+      let amount = min(adjusted[i] - 11, excess)
+      adjusted[i] -= amount
+      excess -= amount
+    }
+    return adjusted
+  }
+
+  // Teams plays a vertical strip at the catalogue rate (24 fps). Repeat
+  // short clips a whole number of times so the wrap is seamless. A long
+  // clip still gets one complete pass. Use the actual per-frame holds.
+  func spriteIndices(frames: Int, steps: Int) -> [Int] {
+    guard steps > 1, count > 1 else { return Array(repeating: 0, count: frames) }
+    let loops = max(1, min(frames / 2, Int((Double(frames) / (24 * duration)).rounded())))
+    return (0..<frames).map { tick in
+      let sample = (tick * loops % frames) * steps / frames
+      let phase = Double(sample) / Double(steps)
+      return stops.firstIndex(where: { $0 > phase + 1e-10 }) ?? count - 1
+    }
+  }
   func sheet(_ shape: Shape, steps: Int) throws -> [UInt8] {
     var all = [UInt8]()
     var last = -1
     var tile = [UInt8]()
     all.reserveCapacity(shape.height * shape.edge * 4)
-    for k in 0..<shape.frames {
-      let phase = Double(k * steps / shape.frames) / Double(steps)
-      let idx = stops.firstIndex(where: { $0 > phase }) ?? count - 1
+    for idx in spriteIndices(frames: shape.frames, steps: steps) {
       if idx != last {
         tile = try raster(shape.edge, idx)
         last = idx

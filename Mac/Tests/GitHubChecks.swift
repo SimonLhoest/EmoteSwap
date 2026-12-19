@@ -46,6 +46,7 @@ import Foundation
         precondition(mode == "remove" && updated.items.count == index.items.count - 1)
       } catch { precondition(mode != "remove") }
     }
+    try await testGitHubLifecycle()
     print(
       "Validated \(index.items.count) GitHub images, offline cache, rollback, unsafe paths, duplicates, corruption and removal"
     )

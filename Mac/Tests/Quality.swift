@@ -6,6 +6,8 @@
   func testFullColor() throws {
     let dir = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("Resources")
     let original = try Artwork(Data(contentsOf: dir.appendingPathComponent("cheers.png")))
+    precondition(Artwork.playbackDelays([10, 30, 30]) == [11, 29, 30])
+    precondition(Artwork.playbackDelays([10, 10]) == [11, 11])
     let movie = try Artwork(Data(contentsOf: dir.appendingPathComponent("wow.gif")))
     for edge in EmojiSizes.widths {
       let shape = Shape(edge: edge, frames: 1)
@@ -53,5 +55,61 @@
     print(
       "All six resolutions, animation delays, plain, gzip, Brotli, original Office checksums and reversible lengths passed."
     )
+  }
+#endif
+
+#if EMOTESWAP_TEST
+  func testPreparedVariants(in dir: URL) throws {
+    let source = try Artwork(Data(contentsOf: URL(fileURLWithPath: "Resources/cheers.png")))
+    let movie = try Data(contentsOf: URL(fileURLWithPath: "Resources/wow.gif"))
+    let map = try Mapping.store("stone", "animated", movie)
+    let vary = "Vary: Accept-Encoding\0Access-Control-Allow-Origin: *\0"
+    func place(_ id: String, _ host: String, _ width: Int, _ frames: Int, _ headers: String) throws -> (URL, Data) {
+      let png = try source.fullColor(for: Shape(edge: width, frames: frames), animate: false).png
+      let raw = publicFixture(name: id, host: host, source: png, edge: width,
+                              animated: frames > 1, fields: headers, version: "v13")
+      let entry = try Entry(raw)
+      let path = dir.appendingPathComponent(EmojiSizes.Template.fileName(raw.subdata(in: 24..<entry.range.lowerBound)))
+      try raw.write(to: path, options: .atomic)
+      return (path,raw)
+    }
+    func apply(_ undo: Bool = false) throws -> Outcome {
+      try change(folder: dir, slots: Cache.scan(folder: dir).candidates, maps: [map], restore: undo) { _,_ in }
+    }
+    // Simulate 2.8's generated headers, then Teams fetching two actual originals.
+    for host in Slot.hosts { _ = try place("plunger", host, 60, 1, "") }
+    let prepared = try apply()
+    precondition(prepared.prepared == 24 && prepared.skipped.isEmpty)
+    var originals = [(URL,Data)]()
+    for host in Slot.hosts { originals.append(try place("plunger", host, 60, 1, vary)) }
+    originals.append(try place("stone", Slot.hosts[1], 50, 1, vary))
+    originals.append(try place("stone", Slot.hosts[0], 100, 72, vary))
+    let incomplete = try Cache.scan(folder: dir)
+    let rows = incomplete.candidates.filter { $0.slot.name == "stone" }
+    precondition(incomplete.altered.count == 22 && incomplete.missingVariants(rows, id: "stone") == 2)
+    let fixed = try apply()
+    precondition(fixed.rebuilt.count == 22 && fixed.changed == 24 && fixed.skipped.isEmpty)
+    let complete = try Cache.scan(folder: dir)
+    precondition(complete.altered.count == 24 && complete.moving.count == 24)
+    precondition(complete.missingVariants(rows, id: "stone") == 0)
+    for c in complete.candidates where c.slot.name == "stone" {
+      let e = try verifiedRead(c)
+      let plan = EmojiSizes.Template(e, file: c.file)
+      precondition(plan?.variesByEncoding == true && plan?.publicOrigin == true)
+    }
+    let same = try apply()
+    precondition(same.changed == 0 && same.identical == 24)
+    let restored = try apply(true)
+    precondition(restored.changed == 24 && restored.skipped.isEmpty)
+    for (url,raw) in originals {
+      let result = try Data(contentsOf: url)
+      precondition(result == raw)
+      try fm.removeItem(at: url)
+    }
+    let disallowed = try place("plunger", Slot.hosts[0], 60, 1, "vary: Cookie\0")
+    let skipped = try apply()
+    precondition(skipped.changed == 0 && skipped.prepared == 0)
+    try fm.removeItem(at: disallowed.0)
+    print("Both hosts, 22 legacy sizes, Office draft, standalone strip, Vary, repeat and restore passed.")
   }
 #endif

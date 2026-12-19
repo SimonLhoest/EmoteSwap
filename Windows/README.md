@@ -1,12 +1,14 @@
-# EmoteSwap 2.8 for Windows
+# EmoteSwap 2.8.1 for Windows
 
 For GitHub sync, use the [quick start](../Setup/README-Install.txt). Folder instructions below apply only to optional OneDrive libraries.
 
-This is the Windows viewer and contributor for the cross-platform signed library. The publishing key stays on the publishing Mac. The Windows application has no publish, approve or signing operation. The executable is a pilot build. Real Windows Teams, corporate OneDrive synchronization and Windows device policy still require a test on a target PC.
+GitHub mode checks the public library every five minutes and checks for signed app updates hourly. Choose **Refresh** to check both now. Keep the app running for automatic emoji installs when Teams closes.
 
-## Using the app
+For a legacy folder, Windows can view approved emoji and submit suggestions. The publishing key stays on the publishing Mac. The Windows application has no publish, approve or signing operation. The executable is a pilot build. Real Windows Teams, corporate OneDrive synchronization and Windows device policy still require a test on a target PC.
 
-Extract the PC ZIP into a local folder separate from the OneDrive folders. Open **Start Here.html** for instructions. Use x64 for Windows 11 on Intel or AMD and ARM64 for Windows 11 on Arm. The program runs as a standard user and requires the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution). The ZIP is unsigned. Follow your IT review process.
+## Using a legacy folder library
+
+Install the matching Windows Setup from [GitHub Releases](https://github.com/SimonLhoest/EmoteSwap/releases/latest). Use x64 for Windows 11 on Intel or AMD and ARM64 for Windows 11 on Arm. The program runs as a standard user and requires the [Microsoft Edge WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution). The installer is unsigned. Follow your IT review process.
 
 - Before joining a library, use **Teams setup → Scan Teams** for a read-only count of the first twenty Travel and places emoji. Quit Teams from the system tray before scanning. **Copy report** contains only aggregate counts and layout.
 - Connect the signed **EmoteSwap** folder with the public code received independently from the publisher. Give subscribers **Can view**. Approved records are read from a synced local folder. They must be available on disk.
@@ -18,7 +20,7 @@ Extract the PC ZIP into a local folder separate from the OneDrive folders. Open 
 ## Files and boundaries
 
 - Windows settings, the verified library snapshot, the UI runtime profile and original public PNG bodies live under `%LOCALAPPDATA%\EmoteSwap`. The approved folder is never a write destination. A suggestion contains its requested edit, relevant asset hashes, public library identifiers and normalized pixels if needed. The source filename, local paths, user identity and image metadata are excluded. Only share artwork suitable for the entire suggestions group.
-- The app reads local files and checks Teams process names. It has no Microsoft sign-in, server, proxy, browser extension, background service, message sender or network fetcher. OneDrive handles sync. The bundled UI uses its own WebView2 profile and local content. Its policy disallows remote resources. The UI does not open Teams or log chat content. Normal Microsoft runtime and OneDrive behavior is outside this app.
+- The app reads local files and checks Teams process names. GitHub mode downloads public artwork and release files over HTTPS. Folder mode uses local OneDrive sync. The app has no Microsoft sign-in, server, proxy, browser extension, background service or message sender. The bundled UI uses its own WebView2 profile and local content. Its policy disallows remote resources. The UI does not open Teams or log chat content. Normal Microsoft runtime and OneDrive behavior is outside this app.
 - The cache scanner is limited to the [packaged Microsoft Teams cache](https://learn.microsoft.com/en-us/microsoftteams/troubleshoot/teams-administration/clear-teams-cache). It inspects entry keys locally to identify only the built-in Teams emoji catalogue on two Microsoft hosts. It does not read unrelated response bodies or retain URLs. Unknown formats are skipped. Store and restore operations check source identity, dimensions, encoding, checksums and receipts. A third-party change or a Teams launch can interrupt installation. Confirm closure and rescan before continuing.
 - **Simple files** use an individually verified file for a public emoji. Each host needs one verified public emoji template to prepare all six widths for assigned catalogue entries, including unseen emoji. Matching generated variants are removed on restore.
 - **Block files** keep all shared allocation and response metadata intact. Only the exact-length public image region can change. The app requires a clean index, an active matching descriptor and a uniquely owned allocated span. See the [Chromium cache layout](https://chromium.googlesource.com/chromium/src/+/main/net/disk_cache/README.md). Fixed-size images usually need a still or a reduced palette. The app does not create missing block entries or grow allocations. The last verified signed release stays available if OneDrive is offline.
@@ -26,7 +28,7 @@ Extract the PC ZIP into a local folder separate from the OneDrive folders. Open 
 
 ## Build and test
 
-The source includes only the application, its own icon, the standard slot catalogue, tests and packaging tools. No shared pack or private identity is required for normal tests.
+Use a checkout with the adjacent SharedUI, Tests and Library directories. Normal tests read the repository artwork and synthetic fixtures locally. Run `EMOTESWAP_FULL_PACK=1 go test -count=1 -run TestFullPackFromEmptySlots` to test both image sources and all sizes against the complete pack in a temporary cache.
 
 On a Mac or Linux system with Bash, Python 3 and Go 1.27.5, use the following.
 

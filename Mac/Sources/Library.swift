@@ -149,6 +149,32 @@ func makeSharePack(_ maps: [Mapping]) throws -> Data {
   }
   return try JSONEncoder().encode(SharePack(version: 1, images: pieces))
 }
+// Exact local evidence of what was rendered. Ignore alias-only changes and
+// match both quality preferences and the current renderer revision.
+struct RenderStamp: Codable, Equatable {
+  let asset: String
+  let motion: String?
+  let animate: Bool
+  let fullQuality: Bool
+  let version: Int
+  let moving: Bool
+  let compact: Bool
+
+  init(_ map: Mapping, fullQuality: Bool, moving: Bool, compact: Bool) {
+    self.asset = map.asset
+    self.motion = map.motion
+    self.animate = map.animate
+    self.fullQuality = fullQuality
+    self.version = 2
+    self.moving = moving
+    self.compact = compact
+  }
+
+  func matches(_ map: Mapping, fullQuality: Bool) -> Bool {
+    self == RenderStamp(map, fullQuality: fullQuality, moving: moving, compact: compact)
+  }
+}
+
 struct Receipt: Codable {
   let name: String, original: String
   // Absent on pre-2.0 and personal changes. Automatic deletion may
@@ -157,6 +183,7 @@ struct Receipt: Codable {
   // Missing sizes have no original file. Only a matching receipt for bytes
   // made by this helper may return such a slot to the absent state.
   var prepared: Bool? = nil
+  var stamp: RenderStamp? = nil
 }
 struct Ledger {
   let dir: URL
@@ -173,11 +200,11 @@ struct Ledger {
     guard let r = records[key(e, e.payload)] else { return false }
     return r.name == e.slot.name && r.prepared == true && r.original.isEmpty
   }
-  mutating func recordAdded(_ e: Entry, library: UUID?) throws {
+  mutating func recordAdded(_ e: Entry, library: UUID?, stamp: RenderStamp? = nil) throws {
     try fm.createDirectory(
       at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     records[key(e, e.payload)] = Receipt(
-      name: e.slot.name, original: "", library: library, prepared: true)
+      name: e.slot.name, original: "", library: library, prepared: true, stamp: stamp)
     try JSONEncoder().encode(records).write(to: file, options: .atomic)
   }
   func original(_ e: Entry) throws -> Data? {
@@ -195,9 +222,9 @@ struct Ledger {
     }
     return pic
   }
-  mutating func record(_ e: Entry, _ bytes: Data, library: UUID? = nil) throws {
+  mutating func record(_ e: Entry, _ bytes: Data, library: UUID? = nil, stamp: RenderStamp? = nil) throws {
     if wasAdded(e) {
-      try recordAdded(Entry(e.replacingPayload(bytes)), library: library)
+      try recordAdded(Entry(e.replacingPayload(bytes)), library: library, stamp: stamp)
       return
     }
     let pic = try original(e) ?? e.payload
@@ -210,7 +237,7 @@ struct Ledger {
       throw SwapError.message("Could not verify the backup.")
     }
     if bytes != pic {
-      records[key(e, bytes)] = Receipt(name: e.slot.name, original: sha, library: library)
+      records[key(e, bytes)] = Receipt(name: e.slot.name, original: sha, library: library, stamp: stamp)
       try JSONEncoder().encode(records).write(to: file, options: .atomic)
     }
   }
@@ -219,10 +246,13 @@ struct Outcome {
   var changed = 0, identical = 0, missing = [String](), skipped = [String](), details = [String](),
     animated = 0
   var full = 0, compact = 0, prepared = 0
+  var rebuilt = Set<String>()
+  var refreshedReceipts = false
   var summary: String {
     var lines = ["\(changed) files updated · \(identical) unchanged · \(skipped.count) skipped"]
     if full + compact > 0 { lines.append("\(full) full color · \(compact) compact") }
-    if prepared > 0 { lines.append("\(prepared) missing image sizes prepared in advance") }
+    if prepared > rebuilt.count { lines.append("\(prepared - rebuilt.count) missing image sizes prepared in advance") }
+    if !rebuilt.isEmpty { lines.append("\(rebuilt.count) prepared images repaired") }
     if animated > 0 { lines.append("\(animated) animated files") }
     if !missing.isEmpty {
       lines.append("No cached size yet for " + missing.joined(separator: ", "))
@@ -301,15 +331,17 @@ func change(
   if !restore {
     result.missing = Array(Set(chosen.keys).subtracting(targets.map { $0.slot.name })).sorted()
   }
-  if !restore && fullQuality && prepareSizes {
+  let preparing = !restore && fullQuality && prepareSizes
+  if preparing {
     try EmojiSizes.fill(
       folder: folder, slots: slots, choices: chosen, shared: shared, journal: &journal,
-      result: &result)
+      result: &result) { i, n in progress(i, max(1, n) * 2) }
   }
   var memo = [String: Rendered]()
   var memoBytes = 0
   for (i, c) in targets.enumerated() {
-    progress(i, targets.count)
+    progress(preparing ? targets.count + i : i, targets.count * (preparing ? 2 : 1))
+    if result.rebuilt.contains(c.keyHash) { continue }
     guard !teamsRunning() else {
       result.skipped.append("Stopped because Teams reopened. Quit and retry.")
       break
@@ -322,6 +354,8 @@ func change(
       let entry = try verifiedRead(c, checkScan: true)
       let new: Data
       var extra = ""
+      var stamp: RenderStamp?
+      let owner = shared?.items[c.slot.name]?.mapping != nil ? shared?.uuid : nil
       if restore {
         if let restoreOwner,
           journal.records[journal.key(entry, entry.payload)]?.library != restoreOwner
@@ -350,6 +384,14 @@ func change(
         // Compact must return to the original length, even after an
         // earlier full-color install has expanded this entry.
         let base = try journal.original(entry) ?? entry.payload
+        if let receipt = journal.records[journal.key(entry, entry.payload)],
+          receipt.library == owner, let output = receipt.stamp, output.matches(map, fullQuality: fullQuality)
+        {
+          result.identical += 1
+          if output.moving { result.animated += 1 }
+          if output.compact { result.compact += 1 } else { result.full += 1 }
+          continue
+        }
         let baseSize = base.count
         let budget = entry.storage.imageBudget(for: baseSize)
         let useFull =
@@ -377,6 +419,7 @@ func change(
           }
         }
         guard let rendered = match else { throw SwapError.message("Rendering failed.") }
+        stamp = RenderStamp(map, fullQuality: fullQuality, moving: rendered.steps > 1, compact: rendered.palette != 0)
         if rendered.palette == 0 {
           new = try entry.storage.wrapPNG(rendered.png)
           result.full += 1
@@ -394,10 +437,12 @@ func change(
         }
       }
       if entry.payload == new {
-        // Transfer an unchanged replacement's receipt when switching sources.
-        if !restore, let shared, shared.items[c.slot.name]?.mapping != nil,
-          let receipt = journal.records[journal.key(entry,new)], receipt.library != shared.uuid {
-          try journal.record(entry,new,library:shared.uuid)
+        // Upgrade legacy receipts, even if the new pixels happen to be identical.
+        // Never claim an unmodified original just because it has the same pixels.
+        if !restore, let receipt = journal.records[journal.key(entry, new)],
+          receipt.library != owner || receipt.stamp != stamp {
+          try journal.record(entry, new, library: owner, stamp: stamp)
+          result.refreshedReceipts = true
         }
         result.identical += 1
         continue
@@ -409,8 +454,7 @@ func change(
         }
       }
       if !restore {
-        let owner = shared?.items[c.slot.name]?.mapping != nil ? shared?.uuid : nil
-        try journal.record(entry, new, library: owner)
+        try journal.record(entry, new, library: owner, stamp: stamp)
       }
       guard !teamsRunning(), try verifiedRead(c).blob == entry.blob else {
         throw SwapError.message("Teams reopened or the file changed.")
@@ -442,7 +486,7 @@ func installPack(
   var result = try change(
     folder: folder, slots: slots, maps: maps, restore: false, shared: shared,
     fullQuality: fullQuality,
-    prepareSizes: prepareSizes, progress: progress)
+    prepareSizes: prepareSizes) { i, n in progress(i * 9, max(1, n) * 10) }
   if let shared {
     let owned = Set(try Ledger().records.values.filter { $0.library == shared.uuid }.map(\.name))
     let removed = owned.union(removedSamples).subtracting(maps.map(\.id))
@@ -451,7 +495,7 @@ func installPack(
       let undo = try change(
         folder: folder, slots: targets, maps: [], restore: true, restoreOwner: shared.uuid,
         removedSamples: removedSamples,
-        progress: progress)
+        progress: { i, n in progress(9 * n + i, max(1, n) * 10) })
       result.changed += undo.changed
       result.skipped += undo.skipped
       result.details += undo.details.map { "Restored " + $0 }

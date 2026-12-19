@@ -49,7 +49,7 @@ def main():
         (path/"Start Here.html").write_text(text,encoding="utf-8")
         (path/"Third Party Notices.txt").write_text(third+"\n",encoding="utf-8")
         (path/"SHA256.txt").write_text(digest(exe)+"  EmoteSwap.exe\n",encoding="ascii")
-        dest=out/("EmoteSwap-2.8-Windows-"+arch+"-beta.zip")
+        dest=out/("EmoteSwap-2.8.1-Windows-"+arch+"-beta.zip")
         members=["EmoteSwap.exe","Start Here.html","Third Party Notices.txt","SHA256.txt"]
         with zipfile.ZipFile(dest,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as z:
             for f in members:

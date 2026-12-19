@@ -53,10 +53,11 @@ try install(new,target,try current(target))
 try install(new,target,try current(target))
 do { try install(old,target,try current(target)); fatalError("downgrade") } catch is Failure {}
 let actual = try check(target)
-precondition(actual == 13)
+let expected = try check(new)
+precondition(actual == expected)
 print("Install, upgrade, reinstall and downgrade protection passed")
 #else
-func alert(_ title: String, _ text: String, _ primary: String, cancel: Bool = true) -> Bool {
+@MainActor func alert(_ title: String, _ text: String, _ primary: String, cancel: Bool = true) -> Bool {
   let a = NSAlert()
   a.messageText = title
   a.informativeText = text
@@ -64,7 +65,7 @@ func alert(_ title: String, _ text: String, _ primary: String, cancel: Bool = tr
   if cancel { a.addButton(withTitle:"Cancel") }
   return a.runModal() == .alertFirstButtonReturn
 }
-func run() throws {
+@MainActor func run() async throws {
   guard let source = Bundle.main.url(forResource:"EmoteSwap",withExtension:"app") else {
     throw Failure("The installer is incomplete. Download a fresh copy.")
   }
@@ -73,18 +74,30 @@ func run() throws {
   let release = try check(source)
   guard old <= release else { throw Failure("You already have a newer version.") }
   let verb = old == 0 ? "Install" : old == release ? "Reinstall" : "Update"
-  guard alert("\(verb) EmoteSwap 2.8?", "For your account in ~/Applications.\n\nExisting settings, library connections and original emoji backups stay in place. First time here? The app will guide you through GitHub and Teams setup.",verb) else { return }
+  guard alert("\(verb) EmoteSwap 2.8.1?", "For your account in ~/Applications.\n\nExisting settings, library connections and original emoji backups stay in place. First time here? The app will guide you through GitHub and Teams setup.",verb) else { return }
   while !NSRunningApplication.runningApplications(withBundleIdentifier:identifier).isEmpty {
     guard alert("Quit EmoteSwap first","Wait for any install to finish, then choose Quit from the EmoteSwap menu. Teams can stay open.","Check again") else { return }
   }
   try install(source,target,old)
-  if alert("EmoteSwap is ready","Open EmoteSwap from your Applications folder. Use the same installer process for future releases.","Open EmoteSwap") {
-    try NSWorkspace.shared.launchApplication(at:target,options:[],configuration:[:])
+  if alert("EmoteSwap is ready","Installed in ~/Applications. Open the app to finish Teams setup.","Open EmoteSwap") {
+    _ = try await NSWorkspace.shared.openApplication(at: target, configuration: NSWorkspace.OpenConfiguration())
   }
 }
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-app.activate(ignoringOtherApps:true)
-do { try run() }
-catch { _ = alert("EmoteSwap Setup",error.localizedDescription,"Close",cancel:false) }
+// Let AppKit finish launching before presenting a modal window. Finder and
+// accessibility clients must be able to reach Setup during the first prompt.
+final class SetupDelegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    Task { @MainActor in
+      NSApp.activate()
+      do { try await run() }
+      catch { _ = alert("EmoteSwap Setup",error.localizedDescription,"Close",cancel:false) }
+      NSApp.terminate(nil)
+    }
+  }
+}
+let delegate = SetupDelegate()
+app.delegate = delegate
+app.run()
 #endif

@@ -97,7 +97,7 @@ func (j renderJob) render(w, h int, coding string, budget int) ([]byte, renderIn
 		for i := 0; i < h; i++ {
 			src := k
 			if h > 1 {
-				src = m.at(i, h)
+				src = m.spriteIndex(i, h)
 			}
 			if last != src {
 				small = square(m.Frames[src], side)
@@ -272,6 +272,7 @@ func paletteMovie(m Movie, w, limit int) ([]byte, error) {
 	var out bytes.Buffer
 	out.Write(pngSig)
 	seq := uint32(0)
+	delays := playbackDelays(m.Delays)
 	for i := 0; i < count; i++ {
 		pic := pal.SubImage(image.Rect(0, i*w, w, (i+1)*w)).(*image.Paletted)
 		b, e := onePNG(pic)
@@ -296,7 +297,7 @@ func paletteMovie(m Movie, w, limit int) ([]byte, error) {
 		seq++
 		be.PutUint32(fc[4:], uint32(w))
 		be.PutUint32(fc[8:], uint32(w))
-		be.PutUint16(fc[20:], uint16(m.Delays[i]))
+		be.PutUint16(fc[20:], uint16(delays[i]))
 		be.PutUint16(fc[22:], 1000)
 		chunk(&out, "fcTL", fc[:])
 		if e = chunks(b, func(k string, d []byte) error {

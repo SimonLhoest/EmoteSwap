@@ -66,6 +66,47 @@ struct Results {
   var inspected = 0, recognized = 0, skipped = 0, denied = 0
   var formats = [String: Int]()
   var altered = Set<String>()
+  var moving = Set<String>()
+  var prefillHosts = Set<String>()
+  var receipts = [String: Receipt]()
+
+  func current(_ key: String, map: Mapping, owner: UUID, fullQuality: Bool) -> Bool {
+    guard let r = receipts[key], r.name == map.id, r.library == owner else { return false }
+    return r.stamp?.matches(map, fullQuality: fullQuality) == true
+  }
+
+  // Verify a complete subscription against the exact payloads on disk. A
+  // hidden, removed assignment still needs a restore, even for an empty pack.
+  func isInstalled(_ index: ShelfIndex, fullQuality: Bool, prepareSizes: Bool) -> Bool {
+    guard inspected > 0, denied == 0, skipped == 0 else { return false }
+    if receipts.values.contains(where: { $0.library == index.uuid && index.items[$0.name]?.mapping == nil }) {
+      return false
+    }
+    let bySlot = Dictionary(grouping: candidates, by: { $0.slot.name })
+    for map in index.active {
+      guard let entries = bySlot[map.id],
+        entries.allSatisfy({ current($0.keyHash, map: map, owner: index.uuid, fullQuality: fullQuality) })
+      else { return false }
+      if fullQuality && prepareSizes && missingVariants(entries, id: map.id) > 0 { return false }
+    }
+    return true
+  }
+
+  // A width present on one CDN must not mask a stock image on the other,
+  // or a missing animated strip alongside a working square PNG.
+  func missingVariants(_ rows: [Candidate], id: String) -> Int {
+    let hosts = prefillHosts.union(rows.map { $0.slot.host })
+    let variants = (catalogue[id]?.frames ?? 1) > 1 ? [true, false] : [false]
+    var missing = 0
+    for host in hosts {
+      for animated in variants {
+        let edges = Set(rows.filter { $0.slot.host == host && $0.slot.animated == animated
+          && altered.contains($0.keyHash) }.map { $0.slot.edge })
+        missing += EmojiSizes.widths.filter { !edges.contains($0) }.count
+      }
+    }
+    return missing
+  }
   var names: [String] { Set(candidates.map { $0.slot.name }).sorted() }
   var summary: String {
     "\(inspected) cache files · \(recognized) emoji URLs · \(candidates.count) PNGs · \(names.count) names · \(skipped) unsupported · \(denied) unreadable"
@@ -187,13 +228,22 @@ enum Cache {
           file: file, keyHash: digest(key), slot: slot, shape: shape,
           keyLength: len, byteCount: budget, storage: storage, bodyCRC: crc))
     }
-    // Inspect receipt matches only for previously swapped public PNGs.
-    if let ledger = try? Ledger(), !ledger.records.isEmpty {
+    if let ledger = try? Ledger() {
+      for c in result.candidates where !result.prefillHosts.contains(c.slot.host) {
+        if result.prefillHosts.count == Slot.hosts.count { break }
+        if catalogue[c.slot.name] != nil && EmojiSizes.verifiedTemplate(c, journal: ledger) != nil {
+          result.prefillHosts.insert(c.slot.host)
+        }
+      }
+      // Inspect receipt matches only for previously swapped public PNGs.
       let keys = Set(ledger.records.keys.map { String($0.prefix(64)) })
       for c in result.candidates where keys.contains(c.keyHash) {
-        if let entry = try? verifiedRead(c), ledger.records[ledger.key(entry, entry.payload)] != nil
-        {
+        if let entry = try? verifiedRead(c), let receipt = ledger.records[ledger.key(entry, entry.payload)] {
+          result.receipts[c.keyHash] = receipt
           result.altered.insert(c.keyHash)
+          let moving = receipt.stamp?.moving ?? (c.shape.frames > 1 ||
+            (CGImageSourceCreateWithData(entry.png as CFData, nil).map { CGImageSourceGetCount($0) } ?? 0) > 1)
+          if moving { result.moving.insert(c.keyHash) }
         }
       }
     }
@@ -277,6 +327,9 @@ enum Cache {
         CGImageSourceCreateWithData(entry.png as CFData, nil).map { CGImageSourceGetCount($0) } ?? 0
       result.append("\(color) × \(n)")
       if EmojiSizes.Template(entry, file: file) != nil { result.append("six sizes") }
+      if let plan = EmojiSizes.Template(entry, file: file), plan.variesByEncoding {
+        result.append("encoding-aware")
+      }
       if entry.pngLengths == nil {
         result.append("compact only")
         if let index = meta.range(of: Data("HTTP/".utf8))?.lowerBound {

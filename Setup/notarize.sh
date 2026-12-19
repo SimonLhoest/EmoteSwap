@@ -9,7 +9,7 @@ case "$kind" in
  *) exit 2 ;;
 esac
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
-test "$version" = 2.8
+test "$version" = 2.8.1
 if [ ! -e "$kind.id" ]; then
  codesign --force --options runtime --timestamp --sign "$identity" "$app"
  codesign --verify --strict --deep --all-architectures "$app"

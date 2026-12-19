@@ -19,6 +19,9 @@ type configuration struct {
 	Trust           Pin
 	Auto            bool
 	Layout          string
+	// This is a last successful check, never proof of current on-disk contents.
+	VerifiedHash     string
+	VerifiedRenderer int
 }
 type command struct {
 	Token, Action, Code, Kind, Slot, Dest, Alias, Release, Image string
@@ -31,6 +34,7 @@ type tile struct {
 	Moving      bool
 }
 type state struct {
+	PendingInstall, PreviouslyVerified                               bool
 	GitHub                                                           bool
 	AppUpdate                                                        string
 	Approved, Inbox, Publisher, Revision, Notice, Problem, InboxNote string
@@ -48,6 +52,8 @@ type event struct {
 }
 type client struct {
 	nextReleaseCheck                                time.Time
+	releases                                        chan releaseResult
+	checkingRelease                                 bool
 	nextGitHub                                      time.Time
 	update                                          *appRelease
 	home, local                                     string
@@ -100,7 +106,7 @@ func (c *client) start() error {
 		}
 		c.conf = cfg
 		c.live, _ = c.savedGitHub()
-		c.queued = cfg.Auto
+		c.queued = cfg.Auto && (c.stopped || !c.verifiedBefore())
 		return nil
 	}
 	if cfg.Approved == "" {
@@ -114,10 +120,14 @@ func (c *client) start() error {
 	c.queued = cfg.Auto
 	return nil
 }
+func (c *client) verifiedBefore() bool {
+	return c.conf.GitHub && c.live != nil && c.conf.VerifiedRenderer == rendererVersion && c.conf.VerifiedHash == c.live.Hash
+}
 func (c *client) publishView() {
-	v := state{Stopped: c.stopped, Problem: c.problem, Notice: c.notice, InboxNote: c.inboxNote, Auto: c.conf.Auto, CanAuto: c.conf.Layout != "", Ready: c.canSuggest, Signed: c.online, Result: c.latest, Items: []tile{}}
+	v := state{PendingInstall: c.queued, Stopped: c.stopped, Problem: c.problem, Notice: c.notice, InboxNote: c.inboxNote, Auto: c.conf.Auto, CanAuto: c.conf.GitHub || c.conf.Layout != "", Ready: c.canSuggest, Signed: c.online, Result: c.latest, Items: []tile{}}
 	if c.conf.GitHub {
 		v.GitHub = true
+		v.PreviouslyVerified = c.verifiedBefore() && !c.stopped && !c.queued && c.latest == nil
 		v.Approved = "GitHub · SimonLhoest/EmoteSwap"
 	}
 	if c.conf.Approved != "" {
@@ -290,11 +300,12 @@ func (c *client) preflight() error {
 }
 func (c *client) runCache(mode string) error {
 	if mode != "restore" && (!c.online || c.live == nil) {
-		return errors.New("Connect and verify the approved folder first.")
+		return errors.New("Connect and verify your emoji library first.")
 	}
-	if mode == "restore" && c.conf.Auto {
+	if mode == "restore" && (c.conf.Auto || c.conf.VerifiedHash != "") {
 		next := c.conf
 		next.Auto = false
+		next.VerifiedHash, next.VerifiedRenderer = "", 0
 		if e := c.save(next); e != nil {
 			return e
 		}
@@ -350,23 +361,39 @@ func (c *client) runCache(mode string) error {
 		return e
 	}
 	c.scanned = r.Layout
+	if c.verifiedBefore() && (r.Incomplete != 0 || r.Skipped != 0 || r.Locked != 0 || r.Matched != r.Available) {
+		next := c.conf
+		next.VerifiedHash, next.VerifiedRenderer = "", 0
+		if e := c.save(next); e != nil {
+			return e
+		}
+	}
 	if mode == "restore" {
 		c.scanned = ""
 	}
 	c.notice = ""
 	switch mode {
 	case "apply":
-		if r.Current == 0 && r.Restored == 0 {
+		if r.Current == 0 && r.Restored == 0 && r.Available > 0 {
 			c.notice = "No matching images found. Open Travel and places in Teams, leave the picker visible for a few seconds, then quit and scan again."
 			return nil
 		}
 		next := c.conf
 		next.Layout = r.Layout
+		next.VerifiedHash, next.VerifiedRenderer = "", 0
+		if next.GitHub && r.Incomplete == 0 && r.Skipped == 0 && r.Locked == 0 && r.Matched == r.Available {
+			next.VerifiedHash, next.VerifiedRenderer = c.live.Hash, rendererVersion
+		}
 		if e = c.save(next); e != nil {
 			return e
 		}
 		c.queued = false
 		c.notice = fmt.Sprintf("Verified %d local images. You can reopen Teams.", r.Current)
+		if r.Incomplete > 0 || r.Skipped > 0 || r.Locked > 0 {
+			c.notice = fmt.Sprintf("Installed %d images. Check the missing sizes and skipped files below.", r.Current)
+		} else if r.Available == 0 {
+			c.notice = "The library is empty. Matching originals have been restored."
+		}
 	case "restore":
 		c.notice = fmt.Sprintf("Restored %d images. Automatic installs are off.", r.Restored)
 	case "scan":
@@ -409,23 +436,39 @@ func (c *client) preview(cmd command) error {
 	return nil
 }
 func (c *client) tick() {
+	_ = c.checkAndInstall()
+	c.publishView()
+}
+
+func (c *client) checkAndInstall() error {
 	c.stopped = c.stoppedNow()
 	if c.stopped && !c.wasStopped && c.conf.Auto {
 		c.queued = true
 	}
 	c.wasStopped = c.stopped
-	if c.sync() == nil && c.online && c.queued && c.stopped && c.conf.Auto {
+	if e := c.sync(); e != nil {
+		return e
+	}
+	if c.online && c.queued && c.stopped && c.conf.Auto {
 		c.queued = false
 		c.send(event{Type: "progress", Text: "Checking approved changes…"})
+		if c.conf.GitHub && c.conf.Layout == "" && c.scanned == "" {
+			if e := c.runCache("scan"); e != nil {
+				c.notice = "Open Teams and sign in once, then quit Teams. " + userError(e)
+				c.queued = errors.Is(e, errClose) || errors.Is(e, errBusy)
+				return e
+			}
+		}
 		if e := c.runCache("apply"); e != nil {
 			c.notice = "Automatic install paused. " + userError(e)
 			if errors.Is(e, errClose) || errors.Is(e, errBusy) {
 				c.queued = true
 			}
+			return e
 		}
 	}
 	c.checkApp()
-	c.publishView()
+	return nil
 }
 func (c *client) act(cmd command) error {
 	c.stopped = c.stoppedNow()
@@ -455,13 +498,29 @@ func (c *client) act(cmd command) error {
 		return nil
 	case "github":
 		c.send(event{Type: "progress", Text: "Downloading the GitHub library…"})
-		return c.githubSync()
+		first := c.conf.Approved == "" && !c.conf.GitHub && cmd.Enabled
+		if err := c.githubSync(); err != nil {
+			return err
+		}
+		if first {
+			next := c.conf
+			next.Auto = true
+			if err := c.save(next); err != nil {
+				return err
+			}
+			c.queued = true
+			if c.stopped {
+				c.tick()
+			}
+		}
+		if c.releases != nil {
+			c.checkApp()
+		}
+		return nil
 	case "refresh":
 		c.nextGitHub = time.Time{}
 		c.nextReleaseCheck = time.Time{}
-		e := c.sync()
-		c.checkApp()
-		return e
+		return c.checkAndInstall()
 	case "connect":
 		e := c.connect(cmd.folder, cmd.Code)
 		c.checkApp()
@@ -519,7 +578,7 @@ func (c *client) act(cmd command) error {
 		c.notice = "Disconnected. Restore remains available on this PC."
 		return nil
 	case "auto":
-		if cmd.Enabled && (c.conf.Layout == "" || !c.online || c.live == nil) {
+		if cmd.Enabled && ((!c.conf.GitHub && c.conf.Layout == "") || !c.online || c.live == nil) {
 			return errors.New("Verify a manual install first.")
 		}
 		next := c.conf

@@ -1,4 +1,4 @@
-# EmoteSwap 2.8
+# EmoteSwap 2.8.1
 
 See [the quick start](README-Install.txt). For GitHub mode no OneDrive shortcut or publisher code is required. Existing settings and backups survive installation. Windows installers are unsigned executables. Follow your organization’s software policy.
 
@@ -40,4 +40,12 @@ Build Windows with Go and go-winres on PATH from the project root. Use the same 
 
 The last command verifies the Mac tickets and Windows architectures and signs latest.json with the local release key. Keep the key outside the repository. Test the signed feed and upload the contents of Installers to a stable GitHub Release tagged for the build. Do not upload intermediate build or signing files. GitHub clients check releases/latest/download/latest.json, verify the signature, version and installer hash, then offer the installer. Never replace an already published version.
 
-The legacy Setup/publish.py targets OneDrive only and is unrelated to GitHub publication.
+## Release checks
+
+From the repository root, run the guide and the signed update tests with the path to the completed release directory. Run these once more with LIVE_RELEASE=1 after publication to check the public feed and downloads. The tests use a temporary staging location and never open an installer.
+
+    node Setup/guide-test.cjs
+    bash Setup/test-release.sh ../release
+    LIVE_RELEASE=1 bash Setup/test-release.sh ../release
+
+For the optional folder distribution channel, Setup/publish.py targets OneDrive only. It is separate from GitHub publication.

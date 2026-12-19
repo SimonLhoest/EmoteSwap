@@ -140,12 +140,23 @@ func send(e event) {
 	post.Call(hwnd, wmEvent, 0, 0)
 }
 func run(c *client) {
-	timer := time.NewTicker(time.Second * 15)
+	c.releases = make(chan releaseResult, 1)
+	period := 15 * time.Second
+	timer := time.NewTicker(period)
 	defer timer.Stop()
 	started := false
 	for {
 		var cmd command
 		select {
+		case result := <-c.releases:
+			if exiting.Load() {
+				return
+			}
+			c.finishRelease(result)
+			if c.conf.GitHub {
+				c.publishView()
+			}
+			continue
 		case cmd = <-workerActions:
 		case <-timer.C:
 			if !started || exiting.Load() {
@@ -180,6 +191,16 @@ func run(c *client) {
 			send(event{Type: "done", Text: cmd.Action})
 		}
 		busy.Store(false)
+		// During setup detect the user's Quit without a 15-second delay.
+		// The separate GitHub poll and release timers still limit network calls.
+		next := 15 * time.Second
+		if c.conf.GitHub && c.queued && !c.stopped {
+			next = 2 * time.Second
+		}
+		if next != period {
+			period = next
+			timer.Reset(period)
+		}
 	}
 }
 func dispatch(c command) {

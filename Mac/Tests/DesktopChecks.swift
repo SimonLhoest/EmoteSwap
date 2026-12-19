@@ -67,6 +67,33 @@
         "expect(!byId('welcome').hidden && byId('platform').textContent==='macOS','mac onboarding')"
       )
       try await shot("mac-start")
+      // Drive the actual WebKit interface without a real folder selection or a Teams process.
+      try await js("""
+        window.setupState = patch => EmoteReceive({Type:'state',View:{
+          Approved:'GitHub',Revision:'g',GitHub:true,Signed:true,Auto:true,CanAuto:true,
+          PendingInstall:true,Items:[{Slot:"stone",Alias:"PartyBlob",Moving:true}],...patch}});
+        setupState({});
+        expect(!byId('setup').hidden && byId('guideNext').textContent==='Connect Cache','cache handoff');
+        setupState({Connected:true});
+        expect(byId('guideNext').textContent==='Restart Teams','restart offered');
+        byId('guideNext').click();
+        expect(byId('confirm').open && document.activeElement===byId('cancel'),'safe restart confirmation');
+        byId('cancel').click();
+        expect(!byId('confirm').open,'dismiss restart');
+      """)
+      try await shot("mac-setup")
+      try await js("""
+        setupState({Connected:true,Restarting:true,Busy:true,Progress:50,Status:'Verifying emoji'});
+        EmoteReceive({Type:'done',Text:'tick'});
+        expect(byId('setup').inert && byId('progress').textContent.includes('50%'),'progress stays visible');
+        setupState({Connected:true,Stopped:true,InstallIssue:'Check your cache'});
+        expect(!byId('setup').inert && byId('guideDetail').textContent==='Check your cache','recovery');
+        setupState({Connected:true,PendingInstall:false,
+          Result:{Layout:'Teams cache',Matched:1,Available:1,Current:24,Motion:1,Coverage:{},Incomplete:0}});
+        expect(byId('guideStep').textContent==='Setup complete' && !byId('setup').inert,'verified');
+      """)
+      try await shot("mac-complete")
+      try await js("EmoteReceive({Type:'state',View:{Approved:'',Revision:'',Items:[]}})")
       let cloud = isolatedTestRoot.appendingPathComponent("Shared emoji")
       try fm.createDirectory(at: cloud, withIntermediateDirectories: true)
       let id = try SharedLibrary.initialize(cloud)

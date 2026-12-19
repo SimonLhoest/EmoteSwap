@@ -75,6 +75,11 @@ struct Subscription: Codable {
 // One background install at a time. Team activity is checked before scanning,
 // again before preparing the write and just before each atomic replacement.
 struct SharedInstall {
+  struct EmptyCache: LocalizedError {
+    var errorDescription: String? {
+      "Open Teams, sign in and open the emoji picker once. Then quit Teams and leave EmoteSwap running."
+    }
+  }
   let inventory: Results
   let outcome: Outcome
   static func perform(
@@ -94,14 +99,18 @@ struct SharedInstall {
     try verifySource()
     let owned = Set(try Ledger().records.values.filter { $0.library == index.uuid }.map(\.name))
     let observing = Set(index.active.map(\.id)).union(owned).union(removedSamples)
-    let scan = try Cache.scan(folder: folder, observing: observing, progress: progress)
-    guard scan.inspected > 0 else { throw SwapError.message("Reconnect the Teams Cache folder.") }
+    let scan = try Cache.scan(folder: folder, observing: observing) { i, n in
+      progress(i, max(1, n) * 5)
+    }
+    guard scan.inspected > 0 else { throw EmptyCache() }
     try verifySource()
     let result = try installPack(
       folder: folder, slots: scan.candidates, personal: [], shared: index,
       removedSamples: removedSamples, fullQuality: fullQuality, prepareSizes: prepareSizes,
-      progress: progress)
-    let verified = result.changed == 0 ? scan : try Cache.scan(folder: folder, observing: observing)
+      progress: { i, n in progress(n + 3 * i, max(1, n) * 5) })
+    let verified = result.changed == 0 && !result.refreshedReceipts ? scan
+      : try Cache.scan(folder: folder, observing: observing) { i, n in progress(4 * n + i, max(1, n) * 5) }
+    progress(1, 1)
     return SharedInstall(inventory: verified, outcome: result)
   }
 }

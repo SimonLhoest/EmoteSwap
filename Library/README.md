@@ -2,7 +2,7 @@
 
 [Add an emoji with your agent](CONTRIBUTING.md) · [Manifest](manifest.json) · [Teams slots](../SharedUI/assets/slots.json)
 
-Use **Sources → Use GitHub** in EmoteSwap. Clients check main every five minutes and install verified changes after Teams quits if automatic installs are enabled.
+Choose **Set up with GitHub** or switch from a folder under **Sources → Use GitHub**. Clients check main every five minutes and install verified changes after Teams quits if automatic installs are enabled.
 
 The images are third-party works outside the code’s MIT license. Uploader credits identify the source accounts. Ownership and redistribution rights have not been independently verified. See the [7TV terms](https://7tv.app/tos). For corrections or removal requests, please open an issue identifying the file.
 

@@ -4,7 +4,7 @@ import base64, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 
 from publisher import signing_identity
 
-version = "2.8"
+version = "2.8.1"
 pin = "9nPxKkhXUUMd7/WUO/np8ilTuarzwteKR/+IQRYQTH4="
 openssl = "/opt/homebrew/bin/openssl"
 key = Path.home() / "Library/Application Support/EmoteSwap/Release signing/release.pem"
