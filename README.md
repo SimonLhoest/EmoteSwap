@@ -1,14 +1,48 @@
 # EmoteSwap
 
-Use a shared collection of emoji in Microsoft Teams desktop chats and reactions. EmoteSwap changes images in your local Teams cache. Other people see the original emoji unless they install the same pack.
+Use [custom emoji](Library/README.md) in Microsoft Teams desktop chats and reactions. EmoteSwap replaces images on your device. People without the pack see the original Teams emoji.
 
-**[Download the latest release](https://github.com/SimonLhoest/EmoteSwap/releases/latest)** · [Browse emoji](Library/README.md) · [Add an emoji with your agent](Library/CONTRIBUTING.md)
+## Install in four steps
 
-1. Install EmoteSwap and choose **Use GitHub**. Already connected to a folder? Go to **Sources → Use GitHub**.
-2. Quit Teams completely. In **Teams setup**, choose the cache if prompted, scan and apply.
-3. Enable **Install approved updates when Teams closes**. Leave EmoteSwap running and reopen Teams.
+No GitHub account or OneDrive folder needed. Use EmoteSwap only where local Teams cache changes are permitted.
 
-Find the images under **Travel and places**. The app checks the public main branch every five minutes. Refresh checks immediately, subject to GitHub caching. After a successful sync, new artwork appears in the picker. Automatic installation waits for Teams to quit. Use **Restore originals** with Teams closed to revert.
+- [ ] **Install.** Quit any older EmoteSwap, then pick one installer below.
+- [ ] **Connect.** Open EmoteSwap → **Use GitHub** and confirm. Already connected to a folder? Choose **Sources → Use GitHub**. Wait for **Library verified**.
+- [ ] **Apply.** Quit Teams completely (⌘Q on Mac or right-click the Windows tray icon → **Quit**). Open **Teams setup**. If an automatic install starts, let it finish. Otherwise choose **Scan Teams → Apply approved emoji**. On Mac, use **Choose cache** first if prompted.
+- [ ] **Test.** Enable **Install approved updates when Teams closes**. Wait for **Setup complete**, then reopen Teams → **Emoji → Travel and places**. The first globe should show GIGACHAD. Try it in an unsent draft.
+
+| Device | [Download the installer](https://github.com/SimonLhoest/EmoteSwap/releases/latest) | Open |
+| --- | --- | --- |
+| Mac · macOS 14+ | [Mac Setup](https://github.com/SimonLhoest/EmoteSwap/releases/download/v2.8/EmoteSwap-2.8-Mac-Setup.zip) | Unzip and open **EmoteSwap Setup**. |
+| Windows · Intel or AMD | [Windows x64 Setup](https://github.com/SimonLhoest/EmoteSwap/releases/download/v2.8/EmoteSwap-2.8-Windows-x64-Setup.exe) | Run the installer. |
+| Windows · Arm | [Windows ARM64 Setup](https://github.com/SimonLhoest/EmoteSwap/releases/download/v2.8/EmoteSwap-2.8-Windows-ARM64-Setup.exe) | Run the installer. |
+
+These links install **2.8**. The Mac build is signed and notarized. Windows builds are unsigned betas. Follow your organization’s installation policy.
+
+## Prefer an agent?
+
+Copy this into an agent that can operate your computer.
+
+```text
+Install or update EmoteSwap from https://github.com/SimonLhoest/EmoteSwap/releases/latest.
+Follow https://github.com/SimonLhoest/EmoteSwap/blob/main/INSTALL.md for my device.
+Use GitHub sync, keep my backups and enable automatic emoji installs.
+Ask before quitting Teams. Verify the setup without reading chats or sending anything.
+```
+
+<details>
+<summary>Mac cache picker, missing emoji and undo</summary>
+
+- **Mac folder picker** — In Teams setup select **Copy cache path → Choose cache**. Press ⇧⌘G, paste with ⌘V and press Return. Select the **Cache** folder.
+- **Empty scan** — Open Teams, insert a standard smiley in an empty draft, then clear it. Quit Teams and scan again.
+- **Missing artwork** — Click **Refresh** in EmoteSwap. Check **Teams setup** for errors. On Windows, open **Travel and places** in Teams once to load the images, then quit Teams and scan again.
+- **Undo** — Quit Teams and select **Restore originals** before uninstalling. This also pauses automatic installs.
+
+</details>
+
+## Get new emoji
+
+Leave EmoteSwap running. It checks GitHub every five minutes and installs changes when Teams closes. **Refresh** checks immediately, though GitHub may cache results. [Add an emoji with your agent](Library/CONTRIBUTING.md) to propose a change.
 
 ## Trust and privacy
 
@@ -16,9 +50,11 @@ GitHub mode trusts the maintainers of this repository. It downloads the manifest
 
 GitHub Releases distributes app updates separately. Clients check signed release metadata and the installer hash before offering a newer version. You choose when to run it. Signed folder libraries remain an optional alternative with their own update channel.
 
-## Build and test
+<details>
+<summary>Build and test from source</summary>
 
-Build both apps from this directory tree. Keep the three sibling directories together.
+
+Keep Mac, Windows, SharedUI and Setup together in the checkout.
 
 * SharedUI/assets contains the one HTML template, stylesheet, JavaScript controller, brand image and emoji catalog. Both apps package the assets locally. No web server or external script is used.
 * Windows introduces the shared UI through the local Go module and WebView2. Use the Windows README for build requirements. Run `cd Windows && bash build.sh`. The preview test accepts EMOTESWAP_TEST_HTML to export a test page without user data.
@@ -31,14 +67,10 @@ The 2.3 checks are retained as historical context. These are experimental builds
 
 The 2.5 prefill uses bundled asset versions for unseen assignments. Refresh slots.json with the Teams catalogue when asset versions change. Both hosts need a public emoji response in the profile. The Windows block layout still requires existing entries. A file check alone does not confirm that Teams will use a generated file.
 
+</details>
+
 ## License and media
 
 The original EmoteSwap source code is available under the [MIT License](LICENSE). Third-party dependencies, Teams catalogue data and third-party emotes retain their respective rights and terms. The code license grants no rights to those materials.
 
 EmoteSwap is an independent project. Microsoft and 7TV do not sponsor or endorse it. It changes local Teams cache files. Use it only where permitted and restore the originals before uninstalling.
-
-[Browse the 20 Travel and places emotes](Library/README.md) with previews, credits and slot assignments.
-
-## Suggest an emoji
-
-Follow the [contribution guide](Library/CONTRIBUTING.md) to submit artwork or open a link-only issue. Only merge artwork with appropriate permissions.
