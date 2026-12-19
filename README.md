@@ -14,3 +14,15 @@ The bridge uses a per-load token and structured messages. Keep untrusted labels 
 The 2.3 checks are retained as historical context. These are experimental builds. The Windows beta still needs a live Teams test on a PC.
 
 The 2.5 prefill uses bundled asset versions for unseen assignments. Refresh slots.json with the Teams catalogue when asset versions change. Both hosts need a public emoji response in the profile. The Windows block layout still requires existing entries. A file check alone does not confirm that Teams will use a generated file.
+
+## License and media
+
+The original EmoteSwap source code is available under the [MIT License](LICENSE). Third-party dependencies, Teams catalogue data and third-party emotes retain their respective rights and terms. The code license grants no rights to those materials.
+
+EmoteSwap is an independent project. Microsoft and 7TV do not sponsor or endorse it. It changes local Teams cache files. Use it only where permitted and restore the originals before uninstalling.
+
+## Suggest an emoji
+
+Open an issue with the proposed name, a link to the original source and the slot you would like to use. For artwork you have permission to publish, you can open a pull request with the creator, source, license and any required credit. Public pull requests expose uploads immediately. Use links alone when permission is unclear.
+
+Merging a pull request does not update installed libraries. The current clients still sync through a local folder.
