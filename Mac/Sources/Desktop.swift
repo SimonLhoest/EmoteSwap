@@ -52,7 +52,7 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
   private var scheduled = false
   private var queueIDs = [String]()
   private var reviewPictures = [String: String]()
-  private var revision: String { m.subscription?.index.seal?.hash ?? "" }
+  private var revision: String { m.subscription?.github?.hash ?? m.subscription?.index.seal?.hash ?? "" }
   init(_ model: Model, tools: @escaping () -> Void) {
     m = model
     self.tools = tools
@@ -138,7 +138,8 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     guard ready else { return }
     let index = m.subscription?.index
     let maps = inPickerOrder(index?.active ?? []).filter { catalogue[$0.id] != nil }
-    let signed = m.libraryReady && index?.seal != nil && !m.syncProblem
+    let github = m.subscription?.github != nil
+    let signed = m.libraryReady && (github || index?.seal != nil) && !m.syncProblem
     let files = m.inboxFiles.map(\.id)
     if files != queueIDs {
       queueIDs = files
@@ -167,7 +168,8 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
     }
     var v: [String: Any] = [
       "AppUpdate": signed ? (m.appRelease?.tag ?? "") : "",
-      "Approved": m.libraryLease?.url.lastPathComponent ?? (index == nil ? "" : "Shared library"),
+      "GitHub": github,
+      "Approved": github ? "GitHub · SimonLhoest/EmoteSwap" : m.libraryLease?.url.lastPathComponent ?? (index == nil ? "" : "Shared library"),
       "Publisher": index?.seal?.fingerprint ?? "", "Revision": revision,
       "Inbox": m.suggestionsLease?.url.lastPathComponent ?? "", "InboxNote": m.suggestionsNote,
       "Role": index == nil ? "macOS" : m.roleName, "Owner": m.publisher,
@@ -319,8 +321,10 @@ final class DesktopBridge: NSObject, WKScriptMessageHandler, WKNavigationDelegat
         send("toast","Quit EmoteSwap, unzip the selected file and run Setup.")
       } catch { send("error","Could not prepare the update. Check local storage.") }
     case "refresh":
+      m.nextReleaseCheck = .distantPast
       m.refreshLibrary()
       if m.publisher { m.loadReviews(page: m.reviewOffset) }
+    case "github": m.refreshGitHub()
     case "connect": m.connectLibrary()
     case "inbox": m.chooseInbox()
     case "unlinkInbox": m.disconnectInbox()

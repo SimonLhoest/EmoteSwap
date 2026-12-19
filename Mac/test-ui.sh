@@ -11,7 +11,7 @@ cp ../SharedUI/assets/slots.json "$work"/WindowChecks.app/Contents/Resources/Slo
 sed -e 's@local.emoteswap.mac@local.emoteswap.visualtest24@' -e 's@<string>EmoteSwap</string>@<string>WindowChecks</string>@' Info.plist > "$work"/WindowChecks.app/Contents/Info.plist
 sed '/^@main struct EmoteSwap/,$d' Sources/App.swift > "$work"/PreviewBody.swift
 sed '/^@main struct Test/,$d' Tests/Run.swift > "$work"/ExampleFile.swift
-swiftc -D EMOTESWAP_TEST -module-cache-path "$CLANG_MODULE_CACHE_PATH" -target "$(uname -m)-apple-macosx14.0" Sources/{PNG,Storage,Cache,Sizes,Library,SharedLibrary,Publishing,Suggestions,Subscription,AppRelease,Model,SyncModel,ApprovalModel,LibraryViews,ReviewViews,Shortcut,Desktop}.swift "$work"/PreviewBody.swift "$work"/ExampleFile.swift Tests/DesktopChecks.swift -o "$work"/WindowChecks.app/Contents/MacOS/WindowChecks
+swiftc -D EMOTESWAP_TEST -module-cache-path "$CLANG_MODULE_CACHE_PATH" -target "$(uname -m)-apple-macosx14.0" Sources/{PNG,Storage,Cache,Sizes,Library,SharedLibrary,Publishing,Suggestions,Subscription,GitHub,AppRelease,Model,SyncModel,ApprovalModel,LibraryViews,ReviewViews,Shortcut,Desktop}.swift "$work"/PreviewBody.swift "$work"/ExampleFile.swift Tests/DesktopChecks.swift -o "$work"/WindowChecks.app/Contents/MacOS/WindowChecks
 
 codesign --force --sign - "$work"/WindowChecks.app
 cd "$work"

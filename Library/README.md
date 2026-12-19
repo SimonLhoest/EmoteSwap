@@ -1,10 +1,14 @@
 # Travel and places
 
-The first 20 slots in the [Teams catalogue](../SharedUI/assets/slots.json) map to these emotes. The [manifest](manifest.json) records the aliases, slot IDs and SHA-256 hashes of the original WebP files. The current desktop clients still use a synced folder.
+[Add an emoji with your agent](CONTRIBUTING.md) · [Manifest](manifest.json) · [Teams slots](../SharedUI/assets/slots.json)
+
+Use **Sources → Use GitHub** in EmoteSwap. Clients check main every five minutes and install verified changes after Teams quits if automatic installs are enabled.
 
 The images are third-party works outside the code’s MIT license. Uploader credits identify the source accounts. Ownership and redistribution rights have not been independently verified. See the [7TV terms](https://7tv.app/tos). For corrections or removal requests, please open an issue identifying the file.
 
-| Slot | Preview | Emote and source | 7TV uploader |
+<!-- gallery -->
+
+| Slot | Preview | Emote and source | Credit |
 | --- | --- | --- | --- |
 | 1 · 🌍 | <img src="emojis/GIGACHAD.webp" height="32" alt="GIGACHAD"> | [GIGACHAD](https://7tv.app/emotes/01F6MZGCNG000255K4X1K7NTHR) | MonkeQB |
 | 2 · 🌎 | <img src="emojis/NOOOO.webp" height="32" alt="NOOOO"> | [NOOOO](https://7tv.app/emotes/01F6MKTFTG0009C9ZSNZTFV2ZF) | JustRogan |

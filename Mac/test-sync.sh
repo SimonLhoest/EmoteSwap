@@ -11,7 +11,7 @@ sed -e 's@local.emoteswap.mac@local.emoteswap.scheduled-test@' -e 's@<string>Emo
 sed '/^@main struct EmoteSwap/,$d' Sources/App.swift > "$work/Views.swift"
 sed '/^@main struct Test/,$d' Tests/Run.swift > "$work/Fixture.swift"
 swiftc -D EMOTESWAP_TEST -module-cache-path "${CLANG_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/EmoteSwapModules}" \
-    Sources/{PNG,Storage,Cache,Sizes,Library,SharedLibrary,Publishing,Suggestions,Subscription,AppRelease,Model,SyncModel,ApprovalModel,LibraryViews,ReviewViews,Shortcut}.swift \
+    Sources/{PNG,Storage,Cache,Sizes,Library,SharedLibrary,Publishing,Suggestions,Subscription,GitHub,AppRelease,Model,SyncModel,ApprovalModel,LibraryViews,ReviewViews,Shortcut}.swift \
     "$work/Views.swift" "$work/Fixture.swift" Tests/ScheduledSync.swift -o "$app/Contents/MacOS/EmoteSwapSyncTest"
 codesign --force --sign - "$app"
 "$app/Contents/MacOS/EmoteSwapSyncTest"

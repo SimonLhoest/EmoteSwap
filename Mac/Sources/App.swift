@@ -499,7 +499,7 @@ struct QuickPicker: View {
 @main struct EmoteSwap: App {
   @StateObject private var model = Model()
   var body: some Scene {
-    Window("EmoteSwap 2.7.1", id: "main") { DesktopView(model: model) }
+    Window("EmoteSwap 2.8", id: "main") { DesktopView(model: model) }
       .defaultSize(width: 1080, height: 770)
       .commands { CommandGroup(replacing: .newItem) {} }
     MenuBarExtra("EmoteSwap", systemImage: "face.smiling.inverse") { QuickPicker(model: model) }

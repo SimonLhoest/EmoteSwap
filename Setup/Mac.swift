@@ -73,7 +73,7 @@ func run() throws {
   let release = try check(source)
   guard old <= release else { throw Failure("You already have a newer version.") }
   let verb = old == 0 ? "Install" : old == release ? "Reinstall" : "Update"
-  guard alert("\(verb) EmoteSwap 2.7.1?", "For your account in ~/Applications.\n\nExisting settings, library connections and original emoji backups stay in place. First time here? The app will guide you through OneDrive and Teams setup.",verb) else { return }
+  guard alert("\(verb) EmoteSwap 2.8?", "For your account in ~/Applications.\n\nExisting settings, library connections and original emoji backups stay in place. First time here? The app will guide you through GitHub and Teams setup.",verb) else { return }
   while !NSRunningApplication.runningApplications(withBundleIdentifier:identifier).isEmpty {
     guard alert("Quit EmoteSwap first","Wait for any install to finish, then choose Quit from the EmoteSwap menu. Teams can stay open.","Check again") else { return }
   }

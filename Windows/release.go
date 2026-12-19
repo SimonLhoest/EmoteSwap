@@ -5,18 +5,21 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
-const appVersion = "2.7"
+const appVersion = "2.8"
 
 var releaseKey, _ = base64.StdEncoding.DecodeString("9nPxKkhXUUMd7/WUO/np8ilTuarzwteKR/+IQRYQTH4=")
-var errApp = errors.New("Update unavailable. Refresh after OneDrive finishes syncing.")
+var errApp = errors.New("Update unavailable. Refresh and retry.")
 
 type appRelease struct {
 	tag, filename, hash string
@@ -52,6 +55,12 @@ func checkApp(folder, installed, arch string, key ed25519.PublicKey) *appRelease
 	if e != nil {
 		return nil
 	}
+	return verifiedApp(manifest, installed, label, key, func(file string) ([]byte, error) { return safeRead(d, file, 64<<20) })
+}
+func verifiedApp(manifest []byte, installed, label string, key ed25519.PublicKey, read func(string) ([]byte, error)) *appRelease {
+	if len(key) != 32 || parts(installed) == nil || label == "" {
+		return nil
+	}
 	var env struct{ Body, Signature []byte }
 	var doc struct {
 		Format, Version string
@@ -65,13 +74,55 @@ func checkApp(folder, installed, arch string, key ed25519.PublicKey) *appRelease
 	if !ok {
 		return nil
 	}
-	b, e := safeRead(d, file, 64<<20)
+	b, e := read(file)
 	if e != nil || sha(b) != h {
 		return nil
 	}
 	return &appRelease{doc.Version, file, h, b}
 }
+func githubApp(installed, arch string) (*appRelease, error) {
+	const base = "https://github.com/SimonLhoest/EmoteSwap/releases/latest/download/"
+	client := http.Client{Timeout: 45 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" || len(via) > 5 {
+			return errApp
+		}
+		return nil
+	}}
+	read := func(name string, limit int64) ([]byte, error) {
+		resp, err := client.Get(base + name)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 200 || resp.ContentLength > limit {
+			return nil, errApp
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+		if err != nil || int64(len(b)) > limit {
+			return nil, errApp
+		}
+		return b, nil
+	}
+	raw, err := read("latest.json", 16384)
+	if err != nil {
+		return nil, err
+	}
+	label := map[string]string{"amd64": "x64", "arm64": "ARM64"}[arch]
+	return verifiedApp(raw, installed, label, releaseKey, func(name string) ([]byte, error) { return read(name, 64<<20) }), nil
+}
 func (c *client) checkApp() {
+	if c.conf.GitHub {
+		if time.Now().Before(c.nextReleaseCheck) {
+			return
+		}
+		c.nextReleaseCheck = time.Now().Add(time.Hour)
+		if app, err := githubApp(appVersion, runtime.GOARCH); err == nil {
+			c.update = app
+		} else {
+			c.nextReleaseCheck = time.Now().Add(5 * time.Minute)
+		}
+		return
+	}
 	c.update = nil
 	if c.online && c.live != nil {
 		c.update = checkApp(c.conf.Approved, appVersion, runtime.GOARCH, releaseKey)

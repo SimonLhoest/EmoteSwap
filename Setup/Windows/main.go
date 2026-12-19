@@ -150,7 +150,7 @@ func install() error {
 	if old != 0 {
 		verb = "Update"
 	}
-	if !dialog(fmt.Sprintf("%s EmoteSwap 2.7 for this account?\n\n%s\n\nYour settings, approved library and backups stay in place. The app will guide new users through OneDrive and Teams setup.", verb, dest), 0x41) {
+	if !dialog(fmt.Sprintf("%s EmoteSwap 2.8 for this account?\n\n%s\n\nYour settings, approved library and backups stay in place. The app will guide new users through GitHub and Teams setup.", verb, dest), 0x41) {
 		return nil
 	}
 	var lock windows.Handle

@@ -1,4 +1,6 @@
-# EmoteSwap 2.7 for Windows
+# EmoteSwap 2.8 for Windows
+
+For GitHub sync, use the [quick start](../Setup/README-Install.txt). Folder instructions below apply only to optional OneDrive libraries.
 
 This is the Windows viewer and contributor for the cross-platform signed library. The publishing key stays on the publishing Mac. The Windows application has no publish, approve or signing operation. The executable is a pilot build. Real Windows Teams, corporate OneDrive synchronization and Windows device policy still require a test on a target PC.
 

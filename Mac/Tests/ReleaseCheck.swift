@@ -1,7 +1,12 @@
 import Foundation
 
 @main struct ReleaseCheck {
-  static func main() throws {
+  static func main() async throws {
+    if ProcessInfo.processInfo.environment["LIVE_RELEASE"] == "1" {
+      let app = try await AppRelease.github(installed:"2.7")
+      precondition(app?.tag == AppRelease.version)
+      print("Verified published GitHub installer on Mac")
+    }
     let root = URL(fileURLWithPath: CommandLine.arguments[1])
     let actual = try AppRelease.check(root,installed:"2.7")
     guard let release = actual, release.tag == AppRelease.version else { fatalError("Missing Mac release") }

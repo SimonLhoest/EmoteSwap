@@ -20,7 +20,7 @@ type renderJob struct {
 }
 
 func prepare(r *Record) (renderJob, error) {
-	m, err := readPNG(r.image(), -1, 300)
+	m, err := importMovie(r.image())
 	if err != nil {
 		return renderJob{}, err
 	}

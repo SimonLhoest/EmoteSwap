@@ -90,7 +90,7 @@ import UniformTypeIdentifiers
   }
 
   func connectLibrary() {
-    guard !busy, !refreshing else { return }
+    guard !busy, !refreshing, subscription?.github == nil else { return }
     modalAction = true
     defer { modalAction = false }
     let panel = NSOpenPanel()
@@ -325,7 +325,7 @@ import UniformTypeIdentifiers
     if teamsJustClosed, sub.autoApply {
       installAfter = now.addingTimeInterval(2)
       installPending = true
-      nextCheck = now
+      if sub.github == nil {nextCheck = now}
     }
     guard !busy, !refreshing, !modalAction, NSApp.modalWindow == nil else { return }
     if now >= nextCheck {
@@ -340,6 +340,7 @@ import UniformTypeIdentifiers
 
   func refreshLibrary() {
     guard !refreshing, let connection = subscription else { return }
+    if connection.github != nil { refreshGitHub(); return }
     checkRelease()
     let serial = connectionSerial
     refreshing = true
@@ -351,7 +352,8 @@ import UniformTypeIdentifiers
       defer { if serial == connectionSerial { refreshing = false } }
       do {
         let (access, update, owns, writable, inbox) = try await Task.detached(priority: .utility) {
-          let access = try lease ?? connection.location.open()
+          guard let location = connection.location else {throw GitHubLibrary.invalid}
+          let access = try lease ?? location.open()
           let folder = SharedLibrary(folder: access.url, id: connection.index.uuid)
           let updated = try folder.refresh(previous: connection.index, confirming: confirming)
           let seal = updated.index.seal
@@ -439,9 +441,10 @@ import UniformTypeIdentifiers
   }
 
   func applySharedChanges() {
-    guard let connection = subscription, connection.autoApply, let library = sharedFolder,
+    guard let connection = subscription, connection.autoApply, connection.github != nil || sharedFolder != nil,
       libraryReady, !busy, !refreshing, connected, !teamsRunning()
     else { return }
+    let library = sharedFolder
     if connection.index.items.isEmpty && !hasBackup {
       installPending = false
       return
@@ -505,4 +508,63 @@ import UniformTypeIdentifiers
     }
   }
 
+}
+
+@MainActor extension Model {
+  func refreshGitHub() {
+    guard !refreshing, !busy else {return}
+    let old = subscription
+    let switching = old?.github == nil
+    refreshing = true
+    let serial = connectionSerial
+    Task {
+      defer { refreshing = false }
+      do {
+        let (index,rev) = try await Task.detached(priority:.utility) {
+          let data = try await GitHubLibrary.download("manifest.json", limit:1_000_000)
+          return try await GitHubLibrary.load(data,previous:old) { path in
+            try await GitHubLibrary.download(path,limit:16_000_000)
+          }
+        }.value
+        guard serial == connectionSerial else {return}
+        let auto = subscription?.autoApply ?? true
+        let cache = try subscription?.cache ?? (auto && connected ? SavedFolder(folder) : nil)
+        let next = Subscription(location:nil,github:rev,index:index,autoApply:auto,cache:cache)
+        if old?.github != rev || old?.index != index {
+          try Subscription.store(next)
+          subscription = next
+          libraryLease = nil
+          appRelease = nil
+          publisher = false
+          folderWritable = false
+          clearInboxState()
+          pendingAbsences = []
+          showShared = true
+          previews.removeAll()
+          installPending = auto
+          installAfter = Date().addingTimeInterval(2)
+        }
+        checkTime = Date()
+        nextCheck = Date().addingTimeInterval(300)
+        libraryReady = true
+        syncProblem = false
+        syncNote = "GitHub · \(index.items.count) emoji ready."
+        if switching {
+          connectionSerial += 1
+          nextReleaseCheck = .distantPast
+          status = syncNote
+        }
+        checkRelease()
+      } catch {
+        if switching {
+          message("Couldn’t load the GitHub library. Check your connection and try again. Your settings are unchanged.")
+        } else {
+          nextCheck = Date().addingTimeInterval(90)
+          libraryReady = false
+          syncProblem = true
+          syncNote = "GitHub sync paused. Keeping the last library. Retry with Refresh."
+        }
+      }
+    }
+  }
 }

@@ -78,11 +78,11 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <button data-page="library"><svg><use href="#gridIcon"/></svg>Library</button>
 <button data-page="suggest"><svg><use href="#editIcon"/></svg><span id="editLabel">Suggest</span></button>
 <button data-page="setup"><svg><use href="#monitorIcon"/></svg>Teams setup</button>
-<button data-page="folders"><svg><use href="#folderIcon"/></svg>Folders</button>
+<button data-page="folders"><svg><use href="#folderIcon"/></svg>Sources</button>
 <button data-page="review" id="reviewNav" hidden><svg><use href="#folderIcon"/></svg>Inbox <span id="pending"></span></button>
 <button id="tools" hidden><svg><use href="#gridIcon"/></svg>Mac tools</button>
 </nav>
-<footer><div id="syncStatus" class="status">Getting ready</div><div id="autoStatus">Keep open to sync</div><hr><span id="platform">Windows beta</span> · 2.7<br>Local changes only</footer>
+<footer><div id="syncStatus" class="status">Getting ready</div><div id="autoStatus">Keep open to sync</div><hr><span id="platform">Windows beta</span> · 2.8<br>Local changes only</footer>
 </aside>
 <main>
 <header><span id="role" class="tag">EmoteSwap</span><div class="row"><span class="status" id="teams">Checking Teams</span><button id="refresh" title="Refresh" aria-label="Refresh"><svg><use href="#refreshIcon"/></svg>Refresh</button></div></header>
@@ -94,7 +94,10 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <div id="problem" role="alert" hidden></div><div id="notice" role="status" hidden></div>
 <section id="welcome" class="section" hidden>
 <div class="panel hero"><div class="eyebrow">EmoteSwap for Windows</div><h1>Bring your emoji to Teams</h1><p>Use your team’s collection in chats and reactions. People without the same pack see the original Teams emoji.</p><img src="data:image/png;base64,@@BRAND@@" alt=""></div>
-<div class="panel">
+<div class="panel"><div class="eyebrow">Public library</div><h2>SimonLhoest/EmoteSwap</h2>
+<p>Get new emoji directly from GitHub after a pull request merges. No account or synced folder needed.</p>
+<div class="actions"><button id="github" class="primary">Use GitHub</button></div></div>
+<details class="panel"><summary>Use a OneDrive folder instead</summary>
 <div class="instruction"><span class="num">1</span><div><h3>Sync the approved folder</h3><p>Find <strong>EmoteSwap</strong> in File Explorer. View access is enough. If OneDrive won’t sync a read-only folder, ask for a synced SharePoint location.</p></div></div>
 <div class="line"></div>
 <div class="instruction"><span class="num">2</span><div class="stack"><div><h3>Verify the publisher</h3><p>Ask for the public code from <strong>Manage → Copy code</strong> on the publishing Mac. Paste it here, then choose the approved folder.</p></div>
@@ -102,7 +105,7 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <div class="actions"><button id="connect" class="primary"><svg><use href="#folderIcon"/></svg>Choose approved folder</button></div></div></div>
 <div class="line"></div>
 <div class="instruction"><span class="num">3</span><div><h3>Prepare Teams</h3><p>After connecting, follow the setup steps to install the images. The suggestions folder is optional.</p><button class="plain" data-go="setup">Open Teams setup →</button></div></div>
-</div>
+</details>
 </section>
 <section id="library" class="section" hidden>
 <div class="between"><div class="content"><h1>Emoji library</h1><p id="count">Approved emoji</p></div><button class="primary" data-go="setup">Teams setup <span aria-hidden="true">→</span></button></div>
@@ -111,15 +114,16 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 <p class="subtle">Hover to preview. Click to copy the original emoji, then paste in Teams. The Teams name stays the same.</p>
 </section>
 <section id="folders" class="section" hidden>
-<h1>Shared folders</h1>
+<h1>Library source</h1>
+<div class="panel" id="switchPanel"><h2>Switch to GitHub</h2><p>Follow the public library without syncing a folder.</p><div class="actions"><button class="primary" id="switchGitHub">Use GitHub</button></div></div>
 <div class="panel"><div class="between"><h2>Approved library</h2><span class="tag" id="access">Can view</span></div><strong id="folderName"></strong>
-<p>Only the owner can publish. EmoteSwap checks the signed library every 15 seconds while this window is open or minimized.</p>
-<div class="content"><small>Publisher code</small><div id="finger" class="linkcode"></div></div>
+<p id="sourceDetail">Only the owner can publish. EmoteSwap checks the signed library every 15 seconds while this window is open or minimized.</p>
+<div id="publisherPanel" class="content"><small>Publisher code</small><div id="finger" class="linkcode"></div></div>
 <div class="actions"><button id="manage" hidden>Manage</button><button id="reconnect">Locate folder</button><button id="disconnect" class="warn">Disconnect</button></div></div>
-<div class="panel"><div class="between"><h2>Suggestions</h2><span class="tag">Can edit</span></div>
+<div id="inboxPanel" class="panel"><div class="between"><h2>Suggestions</h2><span class="tag">Can edit</span></div>
 <strong id="inboxName"></strong><p>Optional. To submit requests, connect the separate <strong>EmoteSwap Suggestions</strong> folder. Other editors can see and remove pending requests.</p>
 <div class="actions"><button id="chooseInbox"><svg><use href="#folderIcon"/></svg>Connect suggestions</button><button id="unlinkInbox" hidden>Disconnect inbox</button></div></div>
-<p class="subtle">Ask the owner to keep these folders separate. This app never changes OneDrive permissions.</p>
+<p id="folderHint" class="subtle">Ask the owner to keep these folders separate. This app never changes OneDrive permissions.</p>
 </section>
 <section id="setup" class="section" hidden>
 <div class="content"><h1>Teams setup</h1><p><span id="setupIntro">Check your Teams desktop app.</span></p></div>
@@ -145,6 +149,9 @@ dialog::backdrop{background:#15152e77}dialog .actions{justify-content:flex-end}.
 </section>
 <section id="suggest" class="section" hidden>
 <div class="content"><h1>Suggest a change</h1><p>The publisher reviews each request on their Mac. Everyone with edit access to the inbox can see pending suggestions.</p></div>
+<div id="gitSuggest" class="panel" hidden><h2>Open a pull request</h2>
+<p>Give your coding agent the image, alias and permission details. Ask it to follow the contributor guide and open a PR.</p>
+<code>github.com/SimonLhoest/EmoteSwap/blob/main/Library/CONTRIBUTING.md</code></div>
 <div id="needInbox" class="panel"><h2>Connect the suggestions folder</h2><p id="inboxWhy">Use the separate shared folder with edit access. Your approved library stays read-only.</p><div class="actions"><button class="primary" data-go="folders">Open folders</button></div></div>
 <div id="suggestForm" class="panel" hidden>
 <label>Change<select id="kind"><option value="artwork">Add or replace artwork</option><option value="rename">Rename an alias</option><option value="move">Move or swap emoji</option><option value="remove">Remove an emoji</option></select></label>

@@ -188,12 +188,13 @@ function guide(v){
       else if(target&& !$(target).disabled)$(target).click();
     };
   }
+  if(v.GitHub&&!v.Signed)return step(1,"GitHub sync paused","Check your connection and refresh to retry.","Retry","refresh");
   if(!v.Signed)return step(1,"Check your library","Let OneDrive finish syncing, then verify the approved folder.","Check folders","folders");
   if(mac&&!v.Connected)return step(1,"Connect Teams","Choose the Cache folder. If needed, use Copy cache path below, then ⇧⌘G and ⌘V in the chooser.","Choose cache","choose");
   const r=v.Result;
   if(r?.Current>0 && !v.Problem && !r.Skipped && !r.Locked && r.Matched===r.Available && (mac?!v.PendingInstall:v.CanAuto) && !scanOK){
     if(!v.Auto&&!skipAuto&&v.CanAuto)return step(3,"Keep emoji up to date","Leave EmoteSwap running. Approved library changes install when Teams closes.","Enable automatic updates","auto",true);
-    return step(4,"Your emoji are installed","Reopen Teams after installation. Try Travel and places in a chat. To submit suggestions, connect the optional inbox under Shared folders.","View library","library");
+    return step(4,"Your emoji are installed",v.GitHub?"Reopen Teams and try Travel and places. Leave EmoteSwap running to receive new emoji.":"Reopen Teams after installation. Try Travel and places in a chat. To submit suggestions, connect the optional inbox under Shared folders.","View library","library");
   }
   if(!v.Stopped)return step(2,"Quit Teams",mac?"Press ⌘Q in Teams, then return here.":"Right-click Teams in the system tray and choose Quit.","Check again","refresh");
   if(!scanOK||!r)return step(2,"Check Teams","Scan before installing. A new Teams profile may need one smiley inserted and cleared in a draft first.","Scan Teams","scan");
@@ -244,10 +245,28 @@ function update(v){
     if(v.Result)say("detail",v.Result.Summary);
     if(v.Busy||!previousRequest)progress(v.Busy?v.Status:"");
   }
+  const github=!!v.GitHub;
+  show("switchPanel",!github);show("reconnect",!github);show("manage",!!mac&&!github);
+  for(const id of ["publisherPanel","folderHint","inboxPanel"])show(id,!github);
+  show("gitSuggest",github);
+  show("needInbox",!github&&!v.Ready);
+  say("sourceDetail",github?"Checks the main branch every five minutes. Refresh to check now. Disconnect to choose a folder instead.":"The publisher signs each update. EmoteSwap checks your folder every 15 seconds.");
+  if(github){
+    say("role","GitHub");
+    say("autoText",v.CanAuto?"Keep EmoteSwap running. Merged changes install when Teams closes.":"Apply once to enable automatic installs.");
+    document.querySelector("#suggest .content p").textContent="Propose artwork on GitHub. Everyone can see uploads.";
+  }else if(!mac) document.querySelector("#suggest .content p").textContent="The publisher reviews requests in the shared inbox.";
   guide(v);
   if(changed)go(page);
 }
 on("refresh",()=>{deferredVersion="";act("refresh")});
+function chooseGitHub(){
+  ask("Follow SimonLhoest/EmoteSwap?", "Trust the public main branch for emoji images. EmoteSwap checks GitHub every five minutes. GitHub Releases will provide app updates. This replaces the folder connection on this device. Existing backups stay local. Automatic installs only run with Teams closed.", "Use GitHub", ()=>{
+    justConnected=true;act("github",{},"Checking GitHub and downloading emoji…");
+  });
+}
+on("github",chooseGitHub);
+on("switchGitHub",chooseGitHub);
 on("connect",()=>{
   if(mac){justConnected=true;return act("connect")}
   const Code=$("code").value.trim();
@@ -346,7 +365,7 @@ window.EmoteReceive=e=>{
     case "done":
       if(e.Text==="scan"&&!failed&&state?.Result){scanOK=true;update(state)}
       if(e.Text==="apply"||e.Text==="restore"){scanOK=false;update(state)}
-      if(e.Text==="connect"){if(!failed&&state?.Signed){$("code").value="";skipAuto=false;go(justConnected?"setup":"library")}justConnected=false}
+      if(e.Text==="connect"||e.Text==="github"){if(!failed&&state?.Signed&&(e.Text!=="github"||state.GitHub)){$("code").value="";skipAuto=false;go(justConnected?"setup":"library")}justConnected=false}
       if(e.Text==="inbox"&&!failed&&state?.Ready){go("suggest")}
       if(e.Text!=="tick"||!previousRequest){previousRequest=null;progress("");failed=false;}
       break;

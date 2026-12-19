@@ -39,7 +39,8 @@ final class FolderLease {
   deinit { if held { url.stopAccessingSecurityScopedResource() } }
 }
 struct Subscription: Codable {
-  var location: SavedFolder
+  var location: SavedFolder?
+  var github: GitHubLibrary.Revision? = nil
   var index: ShelfIndex
   var autoApply: Bool
   var cache: SavedFolder?
@@ -50,6 +51,12 @@ struct Subscription: Codable {
     let data = try SharedLibrary.read(subscriptionFile, limit: 12_000_000)
     let subscription = try JSONDecoder().decode(Subscription?.self, from: data)
     try subscription?.index.validate()
+    if let sub = subscription {
+      if sub.github != nil {
+        guard sub.index.uuid == GitHubLibrary.id, sub.location == nil, sub.index.seal == nil,
+          sub.trustedSigner == nil, sub.suggestions == nil else {throw GitHubLibrary.invalid}
+      } else if sub.location == nil {throw GitHubLibrary.invalid}
+    }
     if let key = subscription?.trustedSigner {
       guard key.count == 32,
         subscription?.index.seal?.signer == nil || subscription?.index.seal?.signer == key
@@ -71,20 +78,25 @@ struct SharedInstall {
   let inventory: Results
   let outcome: Outcome
   static func perform(
-    folder: URL, library: SharedLibrary, index: ShelfIndex, removedSamples: Set<String> = [],
+    folder: URL, library: SharedLibrary?, index: ShelfIndex, removedSamples: Set<String> = [],
     fullQuality: Bool = true, prepareSizes: Bool = true,
     progress: @escaping (Int, Int) -> Void
   ) throws -> SharedInstall {
-    guard index.uuid == library.id, try SharedLibrary.identify(library.folder) == index.uuid else {
-      throw SwapError.message("The connected library changed. Reconnect before applying.")
+    func verifySource() throws {
+      if let library {
+        try library.requireCurrent(index)
+      } else {
+        guard let saved = try Subscription.load(), saved.github != nil, saved.index == index
+        else { throw GitHubLibrary.invalid }
+      }
     }
     guard !teamsRunning() else { throw SwapError.message("Waiting for Teams to close.") }
-    try library.requireCurrent(index)
+    try verifySource()
     let owned = Set(try Ledger().records.values.filter { $0.library == index.uuid }.map(\.name))
     let observing = Set(index.active.map(\.id)).union(owned).union(removedSamples)
     let scan = try Cache.scan(folder: folder, observing: observing, progress: progress)
     guard scan.inspected > 0 else { throw SwapError.message("Reconnect the Teams Cache folder.") }
-    try library.requireCurrent(index)
+    try verifySource()
     let result = try installPack(
       folder: folder, slots: scan.candidates, personal: [], shared: index,
       removedSamples: removedSamples, fullQuality: fullQuality, prepareSizes: prepareSizes,

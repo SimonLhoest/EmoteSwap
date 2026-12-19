@@ -1,9 +1,8 @@
-# EmoteSwap 2.7.1 for Mac
+# EmoteSwap 2.8 for Mac
 
-1. Unzip and open **EmoteSwap**.
-2. Sync the **EmoteSwap** folder with OneDrive.
-3. Click **Choose approved folder** and select EmoteSwap. Check the publisher code with the owner, then click **Connect and auto-apply**.
-4. In **Teams setup**, click **Copy cache path → Choose cache**. Press ⇧⌘G, paste with ⌘V, press Return, then click **Scan Cache**.
-5. Quit Teams with **⌘Q**. Keep EmoteSwap open. When installation finishes, reopen Teams.
+1. Download **Mac-Setup** from [GitHub Releases](https://github.com/SimonLhoest/EmoteSwap/releases/latest), unzip it and open **EmoteSwap Setup**.
+2. Select **Use GitHub**. Already connected? Open **Sources** first.
+3. In **Teams setup**, select **Copy cache path → Choose cache**. Press ⇧⌘G, paste with ⌘V and press Return. Scan Teams.
+4. Quit Teams with ⌘Q. Apply if prompted, enable automatic installs and leave EmoteSwap open. Reopen Teams and try **Travel and places**.
 
-On a new Teams profile, insert one standard smiley in a draft and clear it before setup. The chat list keeps standard emoji. Only sync **EmoteSwap Suggestions** if you want to submit ideas.
+[Add an emoji](../Library/CONTRIBUTING.md)

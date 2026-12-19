@@ -1,0 +1,3 @@
+Library/manifest.json text eol=lf
+Library/README.md text eol=lf
+Library/emojis/*.webp binary

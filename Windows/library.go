@@ -104,6 +104,7 @@ type Approved struct {
 	Slots      map[string]Ref `json:"slots"`
 }
 type Record struct {
+	webp     []byte // Only from the verified GitHub cache, never a folder record.
 	Schema   int    `json:"schema"`
 	Library  string `json:"library"`
 	Slot     string `json:"slot"`
@@ -116,6 +117,9 @@ type Record struct {
 }
 
 func (r *Record) image() []byte {
+	if len(r.webp) > 0 {
+		return r.webp
+	}
 	if r.Animate && len(r.Motion) > 0 {
 		return r.Motion
 	}

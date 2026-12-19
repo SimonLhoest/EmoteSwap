@@ -149,7 +149,7 @@ func testAutoInstall(cache: URL, testFile: URL, personal: Mapping, original: Dat
     location: try SavedFolder(dir), index: active, autoApply: true, cache: try SavedFolder(cache))
   try Subscription.store(record)
   let loaded = try Subscription.load()!
-  let readFolder = try loaded.location.open()
+  let readFolder = try loaded.location!.open()
   precondition(
     readFolder.url.standardizedFileURL.path == dir.standardizedFileURL.path && loaded.autoApply
       && loaded.index == active)

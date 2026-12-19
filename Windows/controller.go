@@ -13,6 +13,7 @@ import (
 )
 
 type configuration struct {
+	GitHub          bool
 	Version         int
 	Approved, Inbox string
 	Trust           Pin
@@ -30,6 +31,7 @@ type tile struct {
 	Moving      bool
 }
 type state struct {
+	GitHub                                                           bool
 	AppUpdate                                                        string
 	Approved, Inbox, Publisher, Revision, Notice, Problem, InboxNote string
 	Signed, Ready, Stopped, Auto, CanAuto                            bool
@@ -45,6 +47,8 @@ type event struct {
 	Revision string            `json:",omitempty"`
 }
 type client struct {
+	nextReleaseCheck                                time.Time
+	nextGitHub                                      time.Time
 	update                                          *appRelease
 	home, local                                     string
 	conf                                            configuration
@@ -90,6 +94,15 @@ func (c *client) start() error {
 	if e != nil || json.Unmarshal(raw, &cfg) != nil || cfg.Version != 1 {
 		return errors.New("Unreadable local settings. Reconnect using your publisher code.")
 	}
+	if cfg.GitHub {
+		if cfg.Trust.Library != githubID || !goodHash.MatchString(cfg.Trust.Hash) || cfg.Approved != "" || cfg.Inbox != "" {
+			return githubError
+		}
+		c.conf = cfg
+		c.live, _ = c.savedGitHub()
+		c.queued = cfg.Auto
+		return nil
+	}
 	if cfg.Approved == "" {
 		return nil
 	}
@@ -103,6 +116,10 @@ func (c *client) start() error {
 }
 func (c *client) publishView() {
 	v := state{Stopped: c.stopped, Problem: c.problem, Notice: c.notice, InboxNote: c.inboxNote, Auto: c.conf.Auto, CanAuto: c.conf.Layout != "", Ready: c.canSuggest, Signed: c.online, Result: c.latest, Items: []tile{}}
+	if c.conf.GitHub {
+		v.GitHub = true
+		v.Approved = "GitHub · SimonLhoest/EmoteSwap"
+	}
 	if c.conf.Approved != "" {
 		v.Approved = filepath.Base(c.conf.Approved)
 		v.Publisher = code(c.conf.Trust.Signer)
@@ -114,7 +131,7 @@ func (c *client) publishView() {
 		v.Revision = c.live.Hash
 		for _, k := range ordered {
 			if r := c.live.Images[k]; r != nil {
-				v.Items = append(v.Items, tile{k, r.Alias, r.Animate && bytes.Contains(r.image(), []byte("acTL"))})
+				v.Items = append(v.Items, tile{k, r.Alias, r.Animate && (len(r.webp) > 0 || bytes.Contains(r.image(), []byte("acTL")))})
 			}
 		}
 	}
@@ -124,6 +141,9 @@ func (c *client) publishView() {
 	c.send(event{Type: "state", View: &v})
 }
 func (c *client) connect(path, provided string) error {
+	if c.conf.GitHub {
+		return errors.New("Disconnect GitHub before choosing a folder.")
+	}
 	if path == "" {
 		return nil
 	}
@@ -183,6 +203,20 @@ func (c *client) checkInbox() {
 	c.canSuggest = c.online
 }
 func (c *client) sync() error {
+	if c.conf.GitHub {
+		if time.Now().Before(c.nextGitHub) {
+			if c.online {
+				return nil
+			}
+			return githubError
+		}
+		if err := c.githubSync(); err != nil {
+			c.online = false
+			c.problem = githubError.Error()
+			return err
+		}
+		return nil
+	}
 	if c.conf.Approved == "" {
 		return nil
 	}
@@ -281,6 +315,13 @@ func (c *client) runCache(mode string) error {
 		}
 		guard.Valid = func() error {
 			if time.Since(lastCheck) < time.Second {
+				return nil
+			}
+			if c.conf.GitHub {
+				// The worker serializes all syncs and installs. This snapshot is immutable.
+				if c.live.Hash != c.conf.Trust.Hash || c.live.Library != githubID {
+					return githubError
+				}
 				return nil
 			}
 			d, e := directory(c.conf.Approved)
@@ -412,7 +453,12 @@ func (c *client) act(cmd command) error {
 		}
 		c.notice = "Close EmoteSwap and run the selected installer."
 		return nil
+	case "github":
+		c.send(event{Type: "progress", Text: "Downloading the GitHub library…"})
+		return c.githubSync()
 	case "refresh":
+		c.nextGitHub = time.Time{}
+		c.nextReleaseCheck = time.Time{}
 		e := c.sync()
 		c.checkApp()
 		return e
@@ -421,6 +467,9 @@ func (c *client) act(cmd command) error {
 		c.checkApp()
 		return e
 	case "inbox":
+		if c.conf.GitHub {
+			return wrongInbox
+		}
 		if cmd.folder == "" {
 			return nil
 		}
@@ -485,7 +534,7 @@ func (c *client) act(cmd command) error {
 		}
 		return nil
 	case "scan", "apply", "restore":
-		if cmd.Action == "scan" && c.conf.Approved == "" {
+		if cmd.Action == "scan" && !c.conf.GitHub && c.conf.Approved == "" {
 			return c.preflight()
 		}
 		if cmd.Action != "restore" {

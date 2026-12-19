@@ -4,7 +4,7 @@ import base64, hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 
 from publisher import signing_identity
 
-version = "2.7.1"
+version = "2.8"
 pin = "9nPxKkhXUUMd7/WUO/np8ilTuarzwteKR/+IQRYQTH4="
 openssl = "/opt/homebrew/bin/openssl"
 key = Path.home() / "Library/Application Support/EmoteSwap/Release signing/release.pem"
@@ -14,7 +14,7 @@ def create(root):
     public = subprocess.check_output([openssl,"pkey","-in",key,"-pubout","-outform","DER"])
     if public[-32:] != base64.b64decode(pin) or key.stat().st_mode & 0o077:
         raise ValueError("Check signing key identity and permissions.")
-    names = [f"EmoteSwap-{version}-{s}" for s in ("Mac-Setup.zip","Mac-App.zip")]
+    names = [f"EmoteSwap-{version}-{s}" for s in ("Mac-Setup.zip","Mac-App.zip","Windows-x64-Setup.exe","Windows-ARM64-Setup.exe")]
     with tempfile.TemporaryDirectory(dir=root) as temp:
         t = Path(temp)
         pack = t / "Installers"
@@ -25,6 +25,14 @@ def create(root):
             if src.is_symlink() or not src.is_file() or not 100000 < src.stat().st_size <= 64<<20:
                 raise ValueError(name)
             shutil.copyfile(src,pack/name)
+            if name.endswith(".exe"):
+                data = (pack/name).read_bytes()
+                pe = int.from_bytes(data[60:64], "little")
+                machine = 0xAA64 if "ARM64" in name else 0x8664
+                if data[:2] != b"MZ" or data[pe:pe+4] != b"PE\0\0" or int.from_bytes(data[pe+4:pe+6],"little") != machine:
+                    raise ValueError("Check Windows installer architecture")
+                hashes[name] = hashlib.sha256(data).hexdigest()
+                continue
             # Only sign the feed if the distributed Mac bundles carry valid Apple tickets.
             with tempfile.TemporaryDirectory(dir=t) as tmp:
                 subprocess.run(["ditto","-x","-k",pack/name,tmp],check=True)
@@ -44,6 +52,6 @@ def create(root):
         (pack/"latest.json").write_text(json.dumps(dict(body=enc(payload),signature=enc((t/"sig").read_bytes())))+"\n")
         shutil.copyfile(Path(__file__).with_name("README-Install.txt"),pack/"README-Install.txt")
         pack.rename(root/"Installers")
-    print("Release ready. After testing, run python3 Setup/publish.py with the same release directory.")
+    print("Release ready. After testing, attach the Installers contents to the GitHub release.")
 if __name__=="__main__":
     create(Path(sys.argv[1]).resolve())

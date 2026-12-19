@@ -25,3 +25,5 @@ __pycache__/
 *.notary
 *.id
 *.dSYM/
+/Windows/dist/
+/Library/.venv/

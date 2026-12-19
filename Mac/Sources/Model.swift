@@ -9,7 +9,22 @@ enum Sheet: String, Identifiable {
 @MainActor final class Model: ObservableObject {
   @Published var appRelease: AppRelease?
   var checkingRelease = false
+  var nextReleaseCheck = Date.distantPast
   func checkRelease() {
+    if subscription?.github != nil {
+      guard !checkingRelease, Date() >= nextReleaseCheck else {return}
+      let serial = connectionSerial
+      checkingRelease = true
+      nextReleaseCheck = Date().addingTimeInterval(3600)
+      Task {
+        defer {checkingRelease = false}
+        do {
+          let offer = try await AppRelease.github()
+          if serial == connectionSerial, subscription?.github != nil {appRelease = offer}
+        } catch { nextReleaseCheck = Date().addingTimeInterval(300) }
+      }
+      return
+    }
     guard !checkingRelease, let lease = libraryLease, subscription?.index.seal != nil else { return }
     let serial = connectionSerial
     checkingRelease = true
@@ -392,7 +407,7 @@ enum Sheet: String, Identifiable {
     let vivid = fullQuality
     let fill = prepareSizes
     let demos = removedSamples.subtracting(maps.map(\.id))
-    if !restore, shared != nil {
+    if !restore, shared != nil, subscription?.github == nil {
       guard libraryReady, !refreshing, let source = sharedFolder, let shared else {
         message("Wait for the shared library to finish syncing.")
         return
@@ -401,6 +416,10 @@ enum Sheet: String, Identifiable {
         message(error.localizedDescription)
         return
       }
+    }
+    if !restore, subscription?.github != nil, (!libraryReady || refreshing || syncProblem) {
+      message("Wait for a complete GitHub sync before installing.")
+      return
     }
     let matches = personalAndShared.filter { rows[$0.id] != nil }
     if !restore && matches.isEmpty && !(vivid && fill && !result.candidates.isEmpty) && (shared == nil || !hasBackup) {

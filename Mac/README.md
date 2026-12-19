@@ -1,4 +1,6 @@
-# EmoteSwap 2.7
+# EmoteSwap 2.8
+
+For GitHub sync, use the [quick start](../Setup/README-Install.txt). Folder instructions below apply only to optional OneDrive libraries.
 
 An experimental native Mac helper for standard Microsoft Teams emoji. Use [the setup guide](Quickstart.md) for installation and [the owner reference](Owner-reference.md) for publishing and recovery. No Teams app replacement is required. This is independent software and its compatibility depends on the local Teams image cache.
 
@@ -10,8 +12,8 @@ Use macOS 14 or newer and Xcode with a current macOS SDK, Swift, CryptoKit, Imag
 ./test.sh
 ./test-ui.sh
 ./test-sync.sh
-./build.sh "$PWD/EmoteSwap-2.7.app"
-codesign --verify --strict --all-architectures EmoteSwap-2.7.app
+./build.sh "$PWD/EmoteSwap-2.8.app"
+codesign --verify --strict --all-architectures EmoteSwap-2.8.app
 ```
 
 The build produces an ad hoc signed Universal app for Apple silicon and Intel. Corporate deployment, distribution signing and notarization are separate. The scheduled test sets up an isolated app and two processes and takes about two minutes. Both suites compile with EMOTESWAP_TEST and use disposable fixtures. See [the previous test notes](Checks-2.3.md).

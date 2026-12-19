@@ -394,6 +394,11 @@ func change(
         }
       }
       if entry.payload == new {
+        // Transfer an unchanged replacement's receipt when switching sources.
+        if !restore, let shared, shared.items[c.slot.name]?.mapping != nil,
+          let receipt = journal.records[journal.key(entry,new)], receipt.library != shared.uuid {
+          try journal.record(entry,new,library:shared.uuid)
+        }
         result.identical += 1
         continue
       }

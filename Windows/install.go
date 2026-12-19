@@ -140,7 +140,7 @@ type report struct {
 }
 
 func (r report) summary() string {
-	return fmt.Sprintf("EmoteSwap 2.7 Windows beta\nLayout %s\nChecked %d entries, recognized %d public emoji images\nMatched %d of %d assignments\nChanged %d, created %d, restored %d, current %d\nMoving %d, still fallbacks %d, compact %d\nSkipped %d, locked %d, incomplete sizes %d", r.Layout, r.Scanned, r.Recognized, r.Matched, r.Available, r.Changed, r.Created, r.Restored, r.Current, r.Motion, r.Still, r.Compact, r.Skipped, r.Locked, r.Incomplete)
+	return fmt.Sprintf("EmoteSwap 2.8 Windows beta\nLayout %s\nChecked %d entries, recognized %d public emoji images\nMatched %d of %d assignments\nChanged %d, created %d, restored %d, current %d\nMoving %d, still fallbacks %d, compact %d\nSkipped %d, locked %d, incomplete sizes %d", r.Layout, r.Scanned, r.Recognized, r.Matched, r.Available, r.Changed, r.Created, r.Restored, r.Current, r.Motion, r.Still, r.Compact, r.Skipped, r.Locked, r.Incomplete)
 }
 func (r *report) quality(q renderInfo) {
 	if q.Motion {
